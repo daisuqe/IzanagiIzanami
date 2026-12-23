@@ -1,0 +1,2873 @@
+<!DOCTYPE html>
+<!--
+  イザナギイザナミ (Izanagi Izanami)
+  © 2026 daisuqe. All rights reserved.
+  本ゲーム（ソースコード、画像、文章を含む）の著作権は daisuqe が保有します。
+  無断での複製・改変・再配布・転載を禁じます。
+  Unauthorized copying, modification, redistribution, or reposting is prohibited.
+  詳しくは LICENSE を見てください。 / See LICENSE for details.
+-->
+<html lang="ja">
+<head>
+<meta name="author" content="daisuqe">
+<meta name="copyright" content="Copyright (c) 2026 daisuqe. All rights reserved.">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>イザナギイザナミ</title>
+<link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="icon" type="image/png" sizes="180x180" href="apple-touch-icon.png">   <!-- Android の「ホーム画面に追加」用（PC のタブは 16×16・32×32 のまま） -->
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="イザナギイザナミ">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  /* Yodaka（ドットフォント）：説明文以外の英語に使う。1ドット = 140/1000em（大文字と数字は高さ5ドット・幅4ドット、
+     左に半ドットの余白）。size-adjust で 8px のとき 1ドット = 1px。半ドットの余白がずれないよう、16px の倍数で使う */
+  @font-face { font-family: 'Yodaka'; src: url('yodaka.woff') format('woff'), url('yodaka.ttf') format('truetype'); font-display: block; size-adjust: 89.2857%; }
+  .pix { font-family: 'Yodaka', system-ui, sans-serif; -webkit-font-smoothing: none; font-smooth: never; letter-spacing: 0; }
+  /* 「あ行」はドット絵で描く（あ = パズルの字、行 = GYO）。1ドット = 2px */
+  .dotLabel { display: inline-flex; align-items: flex-end; gap: var(--dot, 2px); vertical-align: -3px; }
+  .dotLabel canvas { image-rendering: pixelated; }
+  * { box-sizing: border-box; }
+  /* スマホでダブルタップしても拡大しない（盤は touch-action: none のまま） */
+  /* iPhone では html だけでは効かないことがあるので、すべての要素に付ける（2026-12-10） */
+  * { touch-action: manipulation; }
+  /* 画面全体がドラッグで動いたりずれたりしないよう、ページそのものはスクロールさせない（選ぶ画面などは中でスクロールする） */
+  html, body { overflow: hidden; overscroll-behavior: none; }
+  html, body { margin: 0; height: 100%; background: #f8f8f8; color: #0a0a0a;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; user-select: none; -webkit-user-select: none; }
+  /* 盤はできるだけ大きく（大きさは JS の layout で決める）。縦長の画面では上に見出し、横長の画面では左に見出し・右に Menu など */
+  #app { margin: 0 auto; padding: 10px 10px calc(10px + var(--rabbitH, 0px)); display: flex; flex-direction: column; gap: 8px; height: 100%; }   /* 下はウサギの分あける */
+  /* ウサギ：画面の下をのんびり動く（rabbitTick）。押せない。ダイアログとクリアの画面の下 */
+  #rabbit { position: fixed; left: 0; bottom: max(3px, env(safe-area-inset-bottom)); width: 48px; height: 48px; image-rendering: pixelated; z-index: 3; touch-action: none; cursor: pointer; }
+  /* なでたときに出るハート（ウサギの上にふわっと上がって消える） */
+  .rabbitHeart { position: fixed; image-rendering: pixelated; pointer-events: none; z-index: 3; animation: rabbitHeart 1s ease-out forwards; }
+  @keyframes rabbitHeart { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-36px); } }
+  #app.wide { flex-direction: row; align-items: flex-start; justify-content: center; gap: 16px; }
+  #app.wide #headRow { display: contents; }
+  #app.wide #headMain { flex: none; order: 0; width: 216px; }
+  #app.wide #board { order: 1; }
+  #app.wide #side { order: 2; }
+  #app.wide #top { flex-direction: column; align-items: flex-start; }
+  /* 上の段：左にタイトル・行・GOAL、右上に Menu・手数・Undo を縦に並べる */
+  #headRow { display: flex; gap: 10px; align-items: flex-start; }
+  #headMain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  /* 右上の4行は 1.5 倍の大きさで、間も広く */
+  #side { flex: none; width: 144px; display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
+  #side button { flex: none; padding: 12px 0; font-size: 24px; }
+  /* 手数は「Moves」の下に「今の手数/想定の最短手数」 */
+  /* 前にこの字を解いたことがあれば、手数の下にいちばん少ない手数（目標以下なら一覧と同じ緑） */
+  #bestN { font-size: 24px; opacity: .6; }
+  #bestN.best { opacity: 1; color: #46a81a; }
+  #bestN:empty { display: none; }
+  #moves { font-size: 24px; text-align: center; white-space: nowrap; display: flex; flex-direction: column; gap: 8px; }
+  /* 説明文が入る幅がないとき（スマホの縦）は出さない。同じことは Menu の Manual にある */
+  @media (max-width: 480px) { #help { display: none; } }
+  #app.noHelp #help { display: none; }   /* 縦の並べ方で GOAL の横に説明の入る幅がないとき（layout） */
+  h1 { margin: 0; font-size: 48px; font-weight: normal; }
+  #info { font-size: 16px; white-space: pre; }
+  #top { display: flex; gap: 10px; align-items: center; }
+  #goalBox { background: #c0c0c0; border-radius: 8px; padding: 6px; display: flex; flex-direction: column; align-items: center; }
+  #goalBox span { font-size: 36px; margin-bottom: 8px; }
+  #help { font-size: 18px; line-height: 1.5; flex: 1; }
+  #board { flex: none; width: var(--board, 300px); height: var(--board, 300px); align-self: center; background: #c0c0c0; border-radius: 8px; touch-action: none; display: block; }
+  #app.wide #board { align-self: flex-start; }
+  /* 縦の並べ方：余った高さは、上の段と盤の間・盤とウサギの間に半分ずつ */
+  #app:not(.wide) #board { margin-top: auto; margin-bottom: auto; }   /* 上の段とウサギの間の真ん中（2026-12-10 ユーザー指定で、ウサギのすぐ上から変更） */
+  button { flex: 1; padding: 10px 0; font-size: 16px; border: none; border-radius: 0; background: #c0c0c0; color: #0a0a0a; cursor: pointer; }
+  button:active { background: #adadad; }
+  button.pix { font-size: 24px; }   /* Yodaka のボタンは 24px（1 ドット 3px）。Menu・Undo と同じ */
+  button:disabled { opacity: .4; }
+  /* クリアの画面：紙吹雪・虹色に跳ねる CLEAR!・回りながら出てくる虹色の字・点数 */
+  #clear { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.6); color: #fff; z-index: 5; overflow: hidden; }
+  #clear.show { display: flex; animation: clearFade .3s ease-out; }
+  #confetti { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  #clearCard { position: relative; display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  #clear h2 { margin: 0; font-size: 64px; font-weight: normal; white-space: nowrap; }
+  #clear h2 span { display: inline-block; animation: ltrPop .5s cubic-bezier(.2, 1.6, .4, 1) backwards, ltrWave 1.2s ease-in-out infinite; }
+  #clearKana canvas { width: 132px; height: 132px; image-rendering: pixelated; display: block; outline: 6px solid #fff;
+    animation: kanaIn .8s cubic-bezier(.2, 1.4, .4, 1) .35s backwards; }
+  #clearName { font-size: 22px; font-weight: bold; margin-top: 10px; animation: fadeUp .4s ease-out .8s backwards; }
+  #clearInfo { font-size: 24px; animation: fadeUp .4s ease-out .9s backwards; }
+  #clearScore { font-size: 48px; color: #fff100; animation: scorePop .5s cubic-bezier(.2, 1.8, .4, 1) 1.1s backwards; }
+  #clear button { flex: none; padding: 12px 56px; font-size: 24px; background: #fff; animation: fadeUp .4s ease-out 1.3s backwards; }
+  #clear button:active { background: #e3e3e3; }
+  @keyframes clearFade { from { background: rgba(0,0,0,0); } }
+  @keyframes ltrPop { from { transform: translateY(-80px) scale(.2); opacity: 0; } }
+  @keyframes ltrWave { 0%, 100% { translate: 0 0; } 50% { translate: 0 -8px; } }
+  @keyframes kanaIn { from { transform: scale(0) rotate(-270deg); } }
+  @keyframes fadeUp { from { transform: translateY(16px); opacity: 0; } }
+  @keyframes scorePop { from { transform: scale(0); opacity: 0; } }
+  /* ステージ選択 */
+  #select { position: fixed; inset: 0; background: #f8f8f8; display: none; flex-direction: column; align-items: center; gap: 16px; padding: 20px 4px calc(4px + var(--rabbitH, 0px)); overflow-y: auto; }   /* 下はウサギの分あける（2026-12-10 余白 24→12→4px、表を大きくするため） */
+  #select.show { display: flex; }
+  /* 背景の青海波（グレー）。日本地図の波（drawSeaWaves）と同じ形で、1 枚の絵を繰り返して敷く（2026-12-23 ユーザー指定） */
+  #select { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='82' viewBox='0 0 2 .82'><defs><g id='w'><path d='M-1 0A1 1 0 0 1 1 0Z' fill='%23f8f8f8'/><path d='M-1 0A1 1 0 0 1 1 0M-0.78 0A0.78 0.78 0 0 1 0.78 0M-0.56 0A0.56 0.56 0 0 1 0.56 0M-0.34 0A0.34 0.34 0 0 1 0.34 0' fill='none' stroke='%23e2e2e2' stroke-width='.065'/></g></defs><g transform='scale(1 .82)'><use href='%23w' x='0' y='0'/><use href='%23w' x='2' y='0'/><use href='%23w' x='-1' y='0.5'/><use href='%23w' x='1' y='0.5'/><use href='%23w' x='3' y='0.5'/><use href='%23w' x='0' y='1'/><use href='%23w' x='2' y='1'/><use href='%23w' x='-1' y='1.5'/><use href='%23w' x='1' y='1.5'/><use href='%23w' x='3' y='1.5'/><use href='%23w' x='0' y='2'/><use href='%23w' x='2' y='2'/></g></svg>"); background-size: clamp(36px, 8.8vw, 90px) auto; background-position: 50% 0; }
+  #select h1 { font-size: 48px; margin: 6px 0 3px; color: #303030; }   /* 上下のすき間を2割詰めた（上 32→26、下 24→19） */
+  /* 46 字を五十音表の形に並べる（列の数は JS で縦画面 5・横画面 10）。盤と同じ色の角丸で囲む */
+  #rowGrid { flex: none; display: grid; gap: 2px; padding: 6px; justify-content: center;
+    background: #c0c0c0; border-radius: 8px; }   /* 字の裏は盤・GOAL と同じグレー（フレンズの画面だけ薄い青） */
+  .pick { flex: none; display: flex; align-items: center; justify-content: center; padding: 1px; background: transparent; }
+  .pick:active { background: transparent; opacity: .7; }
+  .pick canvas { width: var(--glyph, 36px); height: var(--glyph, 36px); image-rendering: pixelated; display: block; }
+  /* 目標より少なく解いた字（金色）に、ときどき光る十字の星（superSparkle）。字のドットの半分の大きさのドットで描く */
+  .pick { position: relative; }
+  .pick .dbgName { position: absolute; left: 0; right: 0; top: 50%; transform: translateY(-50%); color: #8a8a8a; font-size: 16px; line-height: 1; text-align: center; white-space: nowrap; pointer-events: none; }   /* 県名をグレーのカタカナで（Yodaka、2026-12-21 ユーザー指定） */
+  .pick.super { position: relative; }
+  .pick .sparkle { position: absolute; width: calc(var(--glyph, 36px) * 5 / 12); height: calc(var(--glyph, 36px) * 5 / 12); pointer-events: none;
+    image-rendering: pixelated; animation: sparkle 1.4s steps(1) forwards; }   /* 2026-12-11 0.7 秒から半分の速さに */
+  @keyframes sparkle { 0% { clip-path: inset(40%); } 20% { clip-path: inset(20%); } 40% { clip-path: inset(0); } 65% { clip-path: inset(20%); } 85% { clip-path: inset(40%); } 100% { clip-path: inset(50%); } }
+  /* 確認ダイアログ */
+  #confirm { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 10; }
+  #confirm.show { display: flex; }
+  #confirmBox { background: #f4f4f4; border-radius: 12px; padding: 20px; width: min(86%, 340px); display: flex; flex-direction: column; gap: 18px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #confirmMsg { font-size: 15px; line-height: 1.6; text-align: center; white-space: pre-line; }
+  #confirmBtns { display: flex; gap: 10px; }
+  #confirmBtns button { flex: 1; padding: 12px 0; }
+  #confirmBtns button:focus-visible { outline: 3px solid #0a0a0a; outline-offset: 2px; }
+  #confirmYes { background: #0a0a0a; color: #fff; }
+  #confirmYes:active { background: #343434; }
+  /* アプリ一覧へ移動の確認：Yes と No を同じ大きさに */
+  #confirm.apps { background: rgba(0,0,0,.5); }
+  #confirm.apps #confirmBox { width: min(380px, calc(100% - 24px)); }
+  #confirm.apps #confirmBtns { justify-content: center; }
+  #confirm.apps #confirmBtns button { flex: none; width: 110px; height: 36px; padding: 0; box-sizing: border-box; }
+  /* スタート画面右上：アプリ一覧へ移動するボタン。絵は 6 割の大きさ（29px）で、白に近い薄いグレー。
+     押せる広さは 44px のまま、絵はその右上に寄せる */
+  #appsBtn { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right));
+    flex: none; width: 44px; height: 44px; padding: 0; background: none; border: none; display: flex; align-items: flex-start; justify-content: flex-end; }
+  #appsBtn:hover { filter: brightness(.85); }
+  /* 幅の狭い画面（スマホ）では、右上のボタンをタイトルの右に並べる（placeApps）。表を少しでも大きくするため。
+     それでも入らないほど狭いときだけ、タイトルを下げる（appsDown） */
+  /* スマホ縦：タイトルの上の空白をほぼなくす（2026-12-10 ユーザー指定。前は 20px＋タイトルの上 6px） */
+  @media (orientation: portrait) and (max-width: 600px) {
+    #select { padding-top: max(6px, env(safe-area-inset-top)); }
+    #select h1 { margin-top: 0; }
+  }
+  #select.appsDown { padding-top: calc(max(10px, env(safe-area-inset-top)) + 40px); }
+  /* 横向きの低い画面では、すき間を詰めて、9つのボタンと著作権を1画面に収める */
+  @media (max-height: 500px) {
+    #select { gap: 8px; padding-top: 8px; padding-bottom: calc(10px + var(--rabbitH, 0px)); }
+    #copyright { margin-top: -2px; }   /* Manual のすぐ下（並びのすき間が 8px なので） */
+    #select h1 { margin: 0 0 -2px; }
+  }
+  #appsBtn:active { background: none; }
+  #appsBtn:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 2px; }
+  #appsBtn canvas { width: 29px; height: 29px; image-rendering: pixelated; display: block; }
+  /* 著作権の表示（スタート画面の一番下）と LICENSE の画面 */
+  /* スタート画面の一番下：Manual ボタン、その下に著作権 */
+  /* 一番下の段：スコア・フレンズ・ヘルプを横に並べる。幅は layoutFoot が決める（ふだんは 3 つとも同じ幅） */
+  #selFoot { flex: none; display: flex; align-items: stretch; gap: 12px; }   /* ドットの字のボタンも同じ高さに */
+  #selFoot button { flex: none; width: 160px; padding: 10px 0; white-space: nowrap; }
+  /* ドットで描いた字（dotText）。大きさは em で決まるので、まわりの Yodaka の字と同じ大きさになる */
+  .dotText { display: inline-block; vertical-align: middle; image-rendering: pixelated; }
+  #selFoot button[hidden] { display: none; }
+  #selFoot button:focus-visible { outline: 2px solid #0a0a0a; outline-offset: 2px; }
+  #selFoot.stack { flex-direction: column; gap: 8px; }   /* 横に並ばないときだけ縦に積む */
+  #selFoot.small button { font-size: 16px; }   /* 24px で横に並ばないときだけ */
+  /* 字ごとの点数の一覧（Score を押すと出る） */
+  #scores { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 10; padding: 12px; }
+  #scores.show { display: flex; }
+  #scoresBox { background: #f4f4f4; border-radius: 12px; padding: 18px; width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 14px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #scoresTotal { margin: 0; font-size: 32px; font-weight: normal; text-align: center; }
+  #scoresBonus { margin-top: -8px; font-size: 16px; text-align: center; color: #46a81a; }   /* 行パーフェクトのボーナスの合計（あるときだけ） */
+  #scoresList { columns: 130px; column-gap: 16px; overflow-y: auto; font-size: 16px; }   /* 上から下へ、次の列へと読む */
+  .scoreRow { display: flex; align-items: center; gap: 10px; padding: 4px 4px; break-inside: avoid; }
+  .scoreRow .ch { font-size: 18px; width: 1.2em; }
+  .scoreRow .mv { flex: 1; opacity: .6; }
+  .scoreRow .mv.best { opacity: 1; color: #46a81a; }   /* 目標の手数以下で解いた字の手数は緑 */
+  .scoreRow .pt { min-width: 2.5em; text-align: right; }
+  .scoreRow.none { opacity: .35; }
+  #scoresClose { flex: none; align-self: center; width: 110px; height: 36px; padding: 0; }
+  #scoresClose:focus-visible { outline: 3px solid #0a0a0a; outline-offset: 2px; }
+  #copyright { flex: none; margin-top: -10px; padding: 6px 8px; background: none; font-size: 11px; color: #0a0a0a; opacity: .45; }
+  #copyright:hover, #copyright:focus-visible { opacity: .8; }
+  #copyright:focus-visible { outline: 2px solid #0a0a0a; }
+  #copyright:active { background: none; }
+  #license { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 10; padding: 12px; }
+  #license.show { display: flex; }
+  #licenseBox { background: #f4f4f4; border-radius: 12px; padding: 18px; width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 14px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #licenseText { margin: 0; font-size: 12px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; overflow-y: auto;
+    font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  #licenseClose { flex: none; align-self: center; width: 110px; height: 36px; padding: 0; }
+  /* ゲーム中の Menu の画面と、遊び方（Manual） */
+  #gameMenu, #manual { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 10; padding: 12px; }
+  #gameMenu.show, #manual.show { display: flex; }
+  #gameMenuBox { background: #f4f4f4; border-radius: 12px; padding: 20px; width: min(280px, 100%); display: flex; flex-direction: column; gap: 10px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #gameMenuBox button { flex: none; padding: 12px 0; }
+  #gameMenuBox button:focus-visible, #manualClose:focus-visible { outline: 3px solid #0a0a0a; outline-offset: 2px; }
+  #manualBox { background: #f4f4f4; border-radius: 12px; padding: 18px; width: min(480px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 14px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #manualBox h2 { margin: 0; font-size: 16px; font-weight: normal; text-align: center; }
+  #manualText { margin: 0; padding-left: 1.2em; font-size: 13px; line-height: 1.7; overflow-y: auto; }
+  #manualText li.fig { list-style: none; margin: 6px 0 8px -1.2em; display: flex; justify-content: center; }
+  #manualText li.fig svg { display: block; }
+  /* オフラインモードのスライドスイッチ（ヘルプの一番下） */
+  #offlineRow { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 13px; }
+  #offlineRow[hidden] { display: none; }
+  #offlineSw { position: relative; flex: none; width: 44px; min-width: 0; max-width: 44px; height: 24px; padding: 0; border: none; border-radius: 12px; background: #c0c0c0; cursor: pointer; transition: background .15s; }
+  #offlineSw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
+  #offlineSw[aria-checked="true"] { background: #46a81a; }   /* オンは緑（最善手の手数と同じ緑） */
+  #offlineSw[aria-checked="true"]::after { left: 23px; }
+  #offlineSw:focus-visible { outline: 3px solid #0a0a0a; outline-offset: 2px; }
+  #manualClose { flex: none; align-self: center; width: 110px; height: 36px; padding: 0; }
+  /* 日本地図：クリアした県だけを、少し傾けた板で描く（スコアの左の「日本」から開く） */
+  #japan { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 10; padding: 12px; }
+  #japan.show { display: flex; }
+  #japanBox { background: #f4f4f4; border-radius: 12px; padding: 18px; width: min(640px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 12px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #japanTitle { margin: 0; font-size: 32px; font-weight: normal; text-align: center; }
+  #japanCv { width: 100%; display: block; background: #3d8fd1; border-radius: 8px; }   /* 海 */
+  #japanEmpty { text-align: center; font-size: 14px; color: #555; }
+  /* PC など広い画面では、ダイアログを中身ごと 1.5 倍に（Yodaka のドットが 16px→24px で 3px にそろう） */
+  @media (min-width: 900px) and (min-height: 700px) {
+    #confirmBox, #scoresBox, #licenseBox, #gameMenuBox, #manualBox, #japanBox { zoom: 1.5; }
+  }
+#selTitle { cursor: pointer; }   /* 押すと名前を読み上げる */
+  /* ---- オンライン：ほかの人のトップ画面を見る ---- */
+  /* ほかの人の画面を見ているとき：タイトルの下に名前。右上のボタンとフレンズは出さない */
+  #viewName { display: none; margin-top: -10px; font-size: 24px; font-weight: bold; color: #303030; }
+  #select.viewing #viewName { display: block; }
+  #select.viewing #appsBtn, #select.viewing #friends { display: none; }
+  #select.viewing #rowGrid { background: #c4d8ee; }   /* 自分の画面と見分けがつくよう、表の地を薄い青に */
+  #players, #nameDlg { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 10; padding: 12px; }
+  #players.show, #nameDlg.show { display: flex; }
+  #playersBox { background: #f4f4f4; border-radius: 12px; padding: 18px; width: min(420px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 12px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #playersTitle { margin: 0; font-size: 32px; font-weight: normal; display: flex; align-items: center; justify-content: center; gap: 12px; }
+  #playersTitle canvas { width: 32px; height: 32px; image-rendering: pixelated; display: block; }
+  #playersMe { font-size: 14px; line-height: 1.6; text-align: center; white-space: pre-line; }
+  #playersMe button { flex: none; display: block; margin: 6px auto 0; width: 160px; padding: 10px 0; }
+  #playersList { overflow-y: auto; display: flex; flex-direction: column; gap: 2px; min-height: 40px; }
+  #playersList .note { font-size: 14px; text-align: center; opacity: .6; padding: 10px 0; }
+  .playerRow { flex: none; display: flex; align-items: center; gap: 10px; padding: 6px 8px; background: transparent; text-align: left; border-radius: 6px; }
+  .playerRow:hover { background: #e4e4e4; }
+  .playerRow:active { background: #d6d6d6; }
+  .playerRow.me { background: #e2ecf6; }
+  .playerRow .rk { width: 2em; text-align: right; font-size: 16px; opacity: .6; }
+  .playerRow canvas { flex: none; image-rendering: pixelated; }
+  .playerRow .nm { flex: 1; min-width: 0; font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .playerRow .sc { font-size: 16px; }
+  #playersClose { flex: none; align-self: center; width: 110px; height: 36px; padding: 0; }
+  #playersClose:focus-visible, .playerRow:focus-visible { outline: 3px solid #0a0a0a; outline-offset: 2px; }
+  #nameBox { background: #f4f4f4; border-radius: 12px; padding: 20px; width: min(86%, 340px); display: flex; flex-direction: column; gap: 12px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  #nameMsg { font-size: 15px; line-height: 1.6; text-align: center; white-space: pre-line; }
+  #nameIn { font-size: 20px; padding: 8px; text-align: center; border: 2px solid #b0b0b0; border-radius: 6px; background: #fff; user-select: text; -webkit-user-select: text; }
+  #nameIn:focus { outline: none; border-color: #0a0a0a; }
+  #nameErr { min-height: 1.4em; font-size: 13px; text-align: center; color: #c0392b; }
+  #nameBtns { display: flex; gap: 10px; }
+  #nameBtns button { flex: 1; padding: 12px 0; }
+  #nameOk { background: #0a0a0a; color: #fff; }
+  #nameOk:active { background: #343434; }
+  @media (min-width: 900px) and (min-height: 700px) { #playersBox, #nameBox { zoom: 1.5; } }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="headRow">
+    <div id="headMain">
+      <div id="top">
+        <div id="goalBox"><span class="pix">GOAL</span><canvas id="goal" width="120" height="120"></canvas></div>
+        <div id="help">ブロックを回したい方へドラッグすると、<br>角を中心に90度（続けて180度）回ります。</div>
+      </div>
+    </div>
+    <!-- 右上：Menu・行と何字目・手数・Undo を縦に並べる -->
+    <div id="side">
+      <button id="menu" class="pix">Menu</button>
+      <div id="moves" class="pix"><span>Moves</span><span id="movesN">0</span><span id="bestN"></span></div>
+      <button id="undo" class="pix">Undo</button>
+    </div>
+  </div>
+  <canvas id="board"></canvas>
+</div>
+<div id="select">
+  <button id="appsBtn" aria-label="App list"><canvas width="16" height="16"></canvas></button>
+  <h1 id="selTitle" class="pix" aria-label="イザナギイザナミ"></h1>
+  <div id="viewName"></div>
+  <div id="rowGrid"></div>
+  <div id="selFoot"><button id="japanBtn" class="pix" aria-haspopup="dialog">日本</button><button id="score" class="pix" aria-haspopup="dialog">スコア 0</button><button id="friends" class="pix" aria-haspopup="dialog" hidden>フレンズ</button><button id="selManual" class="pix" aria-haspopup="dialog">ヘルプ</button></div>
+  <button id="copyright" aria-haspopup="dialog">© 2026 daisuqe. All rights reserved.</button>
+</div>
+<div id="japan" role="dialog" aria-modal="true" aria-labelledby="japanTitle">
+  <div id="japanBox">
+    <h2 id="japanTitle" class="pix"></h2>
+    <canvas id="japanCv"></canvas>
+    <div id="japanEmpty">県をクリアすると、ここに日本ができていきます</div>
+    <button id="japanClose" class="pix">Close</button>
+  </div>
+</div>
+<div id="scores" role="dialog" aria-modal="true" aria-labelledby="scoresTotal">
+  <div id="scoresBox">
+    <h2 id="scoresTotal" class="pix">Score 0</h2>
+    <div id="scoresBonus" class="pix" style="display:none"></div>
+    <div id="scoresList"></div>
+    <button id="scoresClose" class="pix">Close</button>
+  </div>
+</div>
+<div id="players" role="dialog" aria-modal="true" aria-labelledby="playersTitle">
+  <div id="playersBox">
+    <h2 id="playersTitle" class="pix">フレンズ</h2>
+    <div id="playersMe"></div>
+    <div id="playersList"></div>
+    <button id="playersClose" class="pix">Close</button>
+  </div>
+</div>
+<div id="nameDlg" role="dialog" aria-modal="true" aria-labelledby="nameMsg">
+  <div id="nameBox">
+    <div id="nameMsg"></div>
+    <input id="nameIn" autocomplete="off" spellcheck="false" enterkeyhint="done">
+    <div id="nameErr"></div>
+    <div id="nameBtns"><button id="nameNo" class="pix">Cancel</button><button id="nameOk" class="pix">OK</button></div>
+  </div>
+</div>
+<div id="license" role="dialog" aria-modal="true" aria-label="License">
+  <div id="licenseBox">
+    <pre id="licenseText"></pre>
+    <button id="licenseClose" class="pix">Close</button>
+  </div>
+</div>
+<div id="gameMenu" role="dialog" aria-modal="true" aria-label="Menu">
+  <div id="gameMenuBox">
+    <button id="mReturn" class="pix">Return to Game</button>
+    <button id="mReset" class="pix">Reset</button>
+    <button id="mManual" class="pix">Manual</button>
+    <button id="mTop" class="pix">Return to Top</button>
+  </div>
+</div>
+<div id="manual" role="dialog" aria-modal="true" aria-labelledby="manualTitle">
+  <div id="manualBox">
+    <h2 id="manualTitle">遊び方</h2>
+    <ul id="manualText">
+      <li>ブロック 9 個でお題の都道府県を作ります。日本列島を作ったイザナギとイザナミのように、47 都道府県をぜんぶ作りましょう。</li>
+      <li>ブロックを回したい先へドラッグすると、ほかのブロックと接している角を軸に回ります。回して離すと、90° 回ります。そのまま続けて回すと 180° まで回せて、これも 1 手です。</li>
+      <template id="figByArea">
+        <!-- 以前の図（指の位置の 45° エリアで回す方式）：右上のブロックを、下の角（青い点）を軸に、時計回りに下へ回す。指は「回り終わったとき辺が接する線（オレンジ）」のある左下の 45° へ -->
+        <svg viewBox="0 0 152 152" width="152" height="152">
+          <defs><marker id="mArrowOld" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#0a0a0a"/></marker></defs>
+          <rect x="0" y="0" width="152" height="152" rx="8" fill="#c0c0c0"/>
+          <path d="M76,32 L76,152 L0,152 L0,108 Z" fill="#3d5fd6" opacity=".13"/>
+          <g stroke="rgba(0,0,0,.14)" stroke-width="2">
+            <rect x="10" y="10" width="22" height="22" fill="#0a0a0a"/><rect x="32" y="10" width="22" height="22" fill="#fff"/>
+            <rect x="32" y="32" width="22" height="22" fill="#fff"/><rect x="10" y="32" width="22" height="22" fill="#0a0a0a"/>
+          </g>
+          <g opacity=".35">
+            <rect x="54" y="54" width="22" height="22" fill="#fff"/><rect x="76" y="54" width="22" height="22" fill="#0a0a0a"/>
+            <rect x="76" y="76" width="22" height="22" fill="#fff"/><rect x="54" y="76" width="22" height="22" fill="#fff"/>
+          </g>
+          <rect x="55" y="55" width="42" height="42" fill="none" stroke="#3d5fd6" stroke-width="2" stroke-dasharray="4 3"/>
+          <g>
+            <rect x="54" y="10" width="22" height="22" fill="#0a0a0a"/><rect x="76" y="10" width="22" height="22" fill="#fff"/>
+            <rect x="76" y="32" width="22" height="22" fill="#fff"/><rect x="54" y="32" width="22" height="22" fill="#fff"/>
+            <rect x="55" y="11" width="42" height="42" fill="none" stroke="#3d5fd6" stroke-width="2"/>
+          </g>
+          <line x1="54" y1="56" x2="54" y2="98" stroke="#f39800" stroke-width="5"/>
+          <path d="M84,30 A38,38 0 0 1 84,78" fill="none" stroke="#0a0a0a" stroke-width="2" marker-end="url(#mArrowOld)"/>
+          <line x1="76" y1="32" x2="58" y2="118" stroke="#0a0a0a" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#mArrowOld)"/>
+          <circle cx="56" cy="128" r="9" fill="#0a0a0a" opacity=".25"/>
+          <circle cx="54" cy="54" r="6" fill="#3d5fd6" stroke="#fff" stroke-width="2"/>
+        </svg>
+      </template>
+      <li>押した所にいちばん近い角が回る軸になります。指をその角のまわりに回した向きと角度で、ブロックが回ります。指を元の位置に戻すと回しません。</li>
+      <li class="fig" aria-hidden="true">
+        <!-- 図：押した所（指）にいちばん近い角（青い点）が軸。指をその角のまわりに回すと、ブロックも同じ向きに回る -->
+        <svg viewBox="0 0 236 172" width="236" height="172" font-family="system-ui, sans-serif" font-size="12" fill="#0a0a0a">
+          <defs>
+            <marker id="mArrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#3d5fd6"/></marker>
+          </defs>
+          <rect x="0" y="0" width="236" height="172" rx="8" fill="#c0c0c0"/>
+          <!-- 動かないブロック -->
+          <g stroke="rgba(0,0,0,.14)" stroke-width="2">
+            <rect x="20" y="20" width="32" height="32" fill="#0a0a0a"/><rect x="52" y="20" width="32" height="32" fill="#fff"/>
+            <rect x="52" y="52" width="32" height="32" fill="#fff"/><rect x="20" y="52" width="32" height="32" fill="#0a0a0a"/>
+          </g>
+          <!-- 回った先（うすく） -->
+          <g opacity=".3">
+            <rect x="84" y="84" width="32" height="32" fill="#fff"/><rect x="116" y="84" width="32" height="32" fill="#0a0a0a"/>
+            <rect x="116" y="116" width="32" height="32" fill="#fff"/><rect x="84" y="116" width="32" height="32" fill="#fff"/>
+          </g>
+          <rect x="85" y="85" width="62" height="62" fill="none" stroke="#0a0a0a" stroke-width="1.5" stroke-dasharray="4 3"/>
+          <!-- 回すブロック -->
+          <g>
+            <rect x="84" y="20" width="32" height="32" fill="#0a0a0a"/><rect x="116" y="20" width="32" height="32" fill="#fff"/>
+            <rect x="116" y="52" width="32" height="32" fill="#fff"/><rect x="84" y="52" width="32" height="32" fill="#fff"/>
+            <rect x="85" y="21" width="62" height="62" fill="none" stroke="#3d5fd6" stroke-width="2"/>
+          </g>
+          <!-- 指の動き：軸のまわりを時計回り -->
+          <path d="M105.2,62.8 A30,30 0 0 1 103.3,107" fill="none" stroke="#3d5fd6" stroke-width="3" marker-end="url(#mArrow)"/>
+          <circle cx="105.2" cy="62.8" r="8" fill="#3d5fd6" opacity=".35" stroke="#3d5fd6" stroke-width="1.5"/>
+          <!-- 軸 -->
+          <circle cx="84" cy="84" r="6" fill="#3d5fd6" stroke="#fff" stroke-width="2"/>
+          <!-- 説明 -->
+          <line x1="80" y1="90" x2="60" y2="118" stroke="#0a0a0a" stroke-width="1"/><text x="26" y="132">近い角が軸</text>
+        </svg>
+      </li>
+      <li>回る先にブロックがあるときや、ブロックで島が離れる場合は回りません。</li>
+      <li>GOAL と同じ絵になればクリア。</li>
+      <li>Undo で1手戻し、Menu の Reset で最初の形に戻ります。</li>
+      <li>スコアはクリアすると20点。目標の手数に足りない手数の点数が引かれ、最大10点引かれます。各地方の都道府県を全部最善手でクリアすると10点追加。</li>
+      <li>下のオフラインモードスイッチをオンにすると電波の届かない場所でも遊べます</li>
+    </ul>
+    <div id="offlineRow" hidden><span id="offlineLabel">オフラインモード：</span><button id="offlineSw" role="switch" aria-checked="false" aria-labelledby="offlineLabel"></button></div>
+    <button id="manualClose" class="pix">Close</button>
+  </div>
+</div>
+<div id="confirm" role="dialog" aria-modal="true" aria-labelledby="confirmMsg">
+  <div id="confirmBox">
+    <div id="confirmMsg"></div>
+    <div id="confirmBtns">
+      <button id="confirmNo" class="pix">No</button>
+      <button id="confirmYes" class="pix">Yes</button>
+    </div>
+  </div>
+</div>
+<div id="clear" class="pix"><canvas id="confetti"></canvas>
+  <div id="clearCard"><h2 id="clearTitle" aria-label="CLEAR!"></h2><div id="clearKana"></div><div id="clearName"></div><div id="clearInfo"></div><div id="clearScore"></div><button id="next" class="pix">OK</button></div>
+</div>
+<canvas id="rabbit" width="16" height="16" aria-hidden="true"></canvas>
+
+<script>
+'use strict';
+// ---- 定数 ----
+// 答えはひらがな：文字の部分は明るめの紺、ほかは白
+const KANA_PAL = { fill: ['#ffffff', '#0a0a0a'], edge: 'rgba(0,0,0,.14)' };   // 文字の部分は画面の文字と同じ黒に近いグレー
+const ACCENT = '#3d5fd6';   // 盤の上の目印（つかんだブロック・行き先）の色
+let PAL = KANA_PAL;
+let GW = 9, GH = 9;                         // 盤のマス数
+// 点 (px,py) のまわりの4マス。時計回り順：左上・右上・右下・左下
+const AROUND = [[-1, -1], [0, -1], [0, 0], [-1, 0]];
+// ブロックの色の並び：[左上, 右上, 右下, 左下]
+
+// ---- 面（答えの絵）：47 都道府県 ----
+// 9×9 ドット（3×3 ドットで 1 パネル、3×3 = 9 パネル）。_work/todoufuken02.png から取り込み（_work/tools/extract.py）。N = 陸、W = 白
+// 難しさの順は県番号の順（北海道がいちばんやさしく、沖縄がいちばん難しい）
+const KANA = {
+  '北海道': ['WWNWNNWWW', 'WWWWNNWWW', 'WWWWNNNWW', 'WNWNNNNNN', 'NNNNNNNNW', 'NNNNNNNNW', 'NWNNNNNNN', 'NNWWNNNWW', 'NWWWWNWWW'],
+  '青森': ['WWWWNNWNW', 'WWWWNNNNW', 'WWWWNNNNW', 'WNNWNWNNW', 'WNNWWWNNW', 'NNNWNWNNW', 'NNNNNNNNW', 'NNNNNNNNN', 'WWWWWNNNN'],
+  '岩手': ['WWNNNWWWW', 'WWNNNNWWW', 'WWNNNNWWW', 'WNNNNNNWW', 'WNNNNNNWW', 'WNNNNNNWW', 'WNNNNNNWW', 'WWNNNNWWW', 'WWNNNWWWW'],
+  '宮城': ['WWWWWWWNW', 'WWNNNNNNW', 'WWNNNNNNW', 'WWNNNNNNW', 'WWNNNNWNW', 'WWNNNWWWW', 'WWNNNWWWW', 'WWNNNWWWW', 'WWWWNWWWW'],
+  '秋田': ['WWWNNNNNW', 'WWWNNNNNW', 'WWNNNNNNW', 'WNNNNNNWW', 'WWWNNNNWW', 'WWWNNNNWW', 'WWWNNNNNW', 'WWWNNNNNW', 'WWWNNNNNW'],
+  '山形': ['WNNNNNNNW', 'WNNNNNNNW', 'WNNNNNNNW', 'WNNNNNNNW', 'WNNNNNNNW', 'WWWNNNNNW', 'WWWWNNNNW', 'WWWNNNNWW', 'WWWNNNNWW'],
+  '福島': ['WWWWWWWWW', 'WWWWWNNWN', 'WWNNNNNNN', 'WWNNNNNNN', 'NNNNNNNNN', 'NNNNNNNNN', 'NNNNNNNNN', 'NNNWWNNNN', 'WWWWWWNNW'],
+  '茨城': ['WWWWNNWWW', 'WWWNNNWWW', 'WWWNNNWWW', 'WWWNNNWWW', 'WWNNNNWWW', 'WNNNNNNWW', 'NNNNNNNWW', 'WNNNWNNNW', 'WWNNNNWNN'],
+  '栃木': ['WWWWNNNWW', 'WNNNNNNNW', 'NNNNNNNNW', 'NNNNNNNNW', 'NNNNNNNNW', 'WWNNNNNNW', 'WWNNNNNNW', 'WWNNNNNWW', 'WWWNNNWWW'],
+  '群馬': ['WWWWNNNWW', 'WWWNNNNWW', 'WWWNNNNWW', 'WNNNNNNNW', 'NNNNNNNNW', 'NNNNNNNNW', 'WWNNNNNNN', 'WWNNNNWWW', 'WWNNNWWWW'],
+  '埼玉': ['WWWWWWWWW', 'WWNNNNWWW', 'WWNNNNNNW', 'WWNNNNNNW', 'NNNNNNNNN', 'NNNNNNNNN', 'NNNNNNNNN', 'WWWWWNNNN', 'WWWWWWWWW'],
+  '千葉': ['NNWWNNNNW', 'WNNNNNNNN', 'WNNNNNNNW', 'WNNNNNNWW', 'WWWNNNWWW', 'WWNNNNWWW', 'WNNNNNWWW', 'WNNNNWWWW', 'WNWWWWWWW'],
+  '東京': ['NNNNWNWWW', 'NNNNNNNNN', 'WNNNNNNNN', 'WWNNNNNNN', 'WWWNNWNNW', 'WWWWNWWNW', 'WWNWWWWWW', 'WWWWWNWWW', 'WWWWWWWNW'],
+  '神奈川': ['WWWWWWWWW', 'WWNWWNNNW', 'WWNNWNNNN', 'NNNNNNNNN', 'WNNNNNNNW', 'WNNNNNNNW', 'WNNNWWNNN', 'WNNWWWWNN', 'WWNWWWWNW'],
+  '新潟': ['WWWWWWWNW', 'WWWWWWWNN', 'WNWWWWNNW', 'WNNWWWNNN', 'WWNWNNNNN', 'WWWWNNNWW', 'WWNNNNNNW', 'NNNNNWNWW', 'WNNWWWWWW'],
+  '富山': ['WWWWWWWWW', 'WNWWWWNNN', 'NNWWWNNNN', 'NNNNNNNNN', 'NNNNNNNNN', 'NNNNNNNNN', 'NNNNNNNNN', 'NNNNWWWWW', 'NNNWWWWWW'],
+  '石川': ['WWWWWNNNN', 'WWWWWNNWW', 'WWWWWNNWN', 'WWWWNNNNW', 'WWWNNNWWW', 'WNNNNWWWW', 'NNNNNWWWW', 'WNNNWWWWW', 'WWNNWWWWW'],
+  '福井': ['WWWWNNWWW', 'WWWWNNNNW', 'WWWNNNNNN', 'WWWNNNNNN', 'WWWWNNNNN', 'WWWNNWNNW', 'WWNNNWWWW', 'NNNNWWWWW', 'WNNWWWWWW'],
+  '山梨': ['WNWNNNWWW', 'NNNNNNNWW', 'NNNNNNNNW', 'NNNNNNNNN', 'NNNNNNNNN', 'WNNNNNNNW', 'WNNNWNNWW', 'WWNNWWWWW', 'WWNNWWWWW'],
+  '長野': ['WWNWWNNWW', 'WWNNNNNWW', 'WWNNNNWWW', 'WWNNNNNWW', 'WWNNNNNWW', 'WWNNNNNNW', 'WNNNNWWWW', 'WWNNNWWWW', 'WWNNWWWWW'],
+  '岐阜': ['WWWWNNNNW', 'WWWNNNNNW', 'WWWNNNNNN', 'WWWWNNNNN', 'NNNNNNNNW', 'NNNNNNNNN', 'NNNNNNNNN', 'NNWWWNNNN', 'WNWWWWWWW'],
+  '静岡': ['WWWWWWWWW', 'WWNWWNNNW', 'WWNNWNNNN', 'WNNNNNNNN', 'WNNNNNWWN', 'WNNNNWWNN', 'NNNNNWWNN', 'NNNNWWWNN', 'WWWWWWWWW'],
+  '愛知': ['WNNNWWWWW', 'NNNNWWWWW', 'NNNNNNNWW', 'NNNNNNNNN', 'WNNNNNNNN', 'WNWNNNNNN', 'WNWWNNNNW', 'WNNWWNNWW', 'WWWWNNWWW'],
+  '三重': ['WWWWWNNWW', 'WWWWWNNWW', 'WWWNNNNWW', 'WWWNNNNWW', 'WWWWNNNNN', 'WWNNNNNNN', 'WWNNNWWWW', 'NNNNWWWWW', 'NNNWWWWWW'],
+  '滋賀': ['WWWWNNNWW', 'WWWWNNNNW', 'WWNNNWWNW', 'WNNNNWWNW', 'WNNNWWNNW', 'WNNWWNNNW', 'WNNWNNNNW', 'WWNNNNNWW', 'WWWNNWWWW'],
+  '京都': ['NNNNWWWWW', 'WNNWWWWWW', 'NNNNNWWWW', 'WNNNNNNWW', 'WWWNNNNWW', 'WWWNNNNNW', 'WWWWNNNNW', 'WWWWWWNNN', 'WWWWWWWWN'],
+  '大阪': ['WNNWNWWWW', 'WWNNNNWWW', 'WWNNNNNWW', 'WWWNNNNWW', 'WWNNNNNWW', 'WWWNNNNWW', 'WNWNNNNWW', 'WWNNNNNWW', 'WNNNWWWWW'],
+  '兵庫': ['WWNNNWWWW', 'WWNNNNWWW', 'WWNNNWWWW', 'WNNNNNNNW', 'NNNNNNNNN', 'NNNNNNNNN', 'WWWWWNNNN', 'WNNNWWWWW', 'WNNWWWWWW'],
+  '奈良': ['WWWNNNNWW', 'WWWNNNNWW', 'WWWNNNNNN', 'WWWNNNNNN', 'WWWNNNNWW', 'WWNNNNNWW', 'WNNNNNNWW', 'WNNNNNWWW', 'WWNNNWWWW'],
+  '和歌山': ['WNNNNNNWW', 'WNNNNNNWW', 'WNNNNWWWW', 'WNNNNWWWW', 'WNNNNNNWW', 'WWNNNNNNN', 'WWWNNNNNN', 'WWWWNNNNN', 'WWWWWNNNW'],
+  '鳥取': ['WWWWWWWWW', 'WWWWWWWWW', 'NNNNNNNNN', 'WNNNNNNNN', 'NNNNNNNNN', 'NNNWNWNNN', 'NNWWWWNNN', 'WWWWWWWWW', 'WWWWWWWWW'],
+  '島根': ['WWWWWNNNN', 'WWWWWNWNW', 'WWWWNNNNN', 'WWWNNNNNW', 'WWNNNNWWW', 'NNNNNWWWW', 'NNNNNWWWW', 'NNNWWWWWW', 'WNNWWWWWW'],
+  '岡山': ['WWNNWNNWW', 'WNNNNNNWW', 'NNNNNNNNN', 'NNNNNNNNW', 'NNNNNNNNW', 'NNNNNNNWW', 'NNNNNNNWW', 'WWNNWWWWW', 'NWWWWWNWW'],
+  '広島': ['WWWWNNNNN', 'NNNNNNNNN', 'NNNNNNNNN', 'NNNNNNNNN', 'NNNNNNNNN', 'WWNNNNNNN', 'NWWWWWWNN', 'WWNWWNWWW', 'WWWNWWNWN'],
+  '山口': ['WNWWNWWWW', 'WWWNNWWNW', 'NNNNNNWNN', 'NNNNNNNNN', 'NNNNNNNNN', 'WNNNNNNNN', 'WWWWWWNNN', 'WWWWNWWWW', 'WWWWWWNWN'],
+  '徳島': ['WWWWWWWWW', 'NNNWWWNNN', 'NNNNNNNNN', 'NNNNNNNNW', 'WWNNNNNNN', 'WWNNNNNNW', 'WWWWNNNNN', 'WWWWNNNWW', 'WWWWWWWWW'],
+  '香川': ['NWWNWNNNN', 'WWWWWWNWN', 'WNWWWWWWW', 'WWWNNNWWW', 'WWNNNNNWW', 'NNNNNNNNW', 'WNNNNNNNN', 'WNNNNNNNN', 'WNNWWNNWW'],
+  '愛媛': ['WWNWWWWNW', 'WWWWNNWWW', 'WWWNNNWWW', 'WWWNNNNNN', 'NNNNNNNNN', 'WWNNNNNWW', 'WWWNNWWWW', 'WWNNNWWWW', 'WWNNWWWWW'],
+  '高知': ['WWWWWWWWW', 'WWWWWWWWW', 'WWWNNNNWW', 'WWNNNNNNW', 'WNNNNNNNN', 'NNNNWWNNN', 'NNNWWWWNW', 'NNWWWWWWW', 'NNWWWWWWW'],
+  '福岡': ['NWWNNNNWW', 'WWNNNNNWW', 'WNWNNNNNW', 'NNNNNNNNN', 'WNNNNNNNN', 'WWWNNNNWW', 'WWNNNNWWW', 'WWNNNNWWW', 'WWWWNNWWW'],
+  '佐賀': ['NWWWWWWWW', 'WNNWWWWWW', 'WWNNNNWNN', 'NWNNNNNNN', 'NNNNNNNNW', 'WNNNNNNWW', 'NNNWWNWWW', 'WNNWWWWWW', 'WWNWWWWWW'],
+  '長崎': ['WNWWWNWWW', 'WNWNWWWWW', 'WWWWNNNWW', 'WNWWNNNWW', 'WWWWWNNWW', 'WWWNWNNNW', 'WNWNNNNNN', 'WWWWNNWNN', 'NWWNNWWNN'],
+  '熊本': ['WWWNNNWNW', 'WWWNNNNNW', 'WWWWNNNNN', 'WWNNNNNNW', 'NNWNNNNNW', 'NWNNNNNWW', 'WWNNNNNWW', 'WNNNNNNNW', 'WWWWNNNNW'],
+  '大分': ['WWWWWNNNW', 'WWWNNNNNW', 'NNNNNNNNW', 'NNNNNNWWW', 'NNNNNNNNN', 'NWNNNNNNW', 'WWNNNNNNN', 'WWWWNNNNW', 'WWWWWWWNN'],
+  '宮崎': ['WWNNWWNWW', 'WWNNNNNWW', 'WWNNNNNWW', 'WWWNNNNWW', 'WWWWNNNWW', 'WWNNNNNWW', 'WWWNNNNWW', 'WWWWNNNWW', 'WWWWWNNWW'],
+  '鹿児島': ['WWNNNNNWW', 'WWNNNNNNW', 'WWNNNNNNN', 'WWWNNWWNN', 'WWWNNWNNW', 'WWNNNWWNN', 'WWWWWWNNW', 'WWNWNWWWW', 'NWWWNWWWW'],
+  '沖縄': ['WWWWWWWWN', 'WWWWWNNNN', 'WWWWWWNNW', 'NWWWNNNWW', 'WWWNNNWWW', 'WNWNNWWWW', 'WWWWWWWWW', 'WWWWNWWWW', 'NWNWNNWWW'],
+};
+const PREF_FULL = {'北海道': '北海道', '青森': '青森県', '岩手': '岩手県', '宮城': '宮城県', '秋田': '秋田県', '山形': '山形県', '福島': '福島県', '茨城': '茨城県', '栃木': '栃木県', '群馬': '群馬県', '埼玉': '埼玉県', '千葉': '千葉県', '東京': '東京都', '神奈川': '神奈川県', '新潟': '新潟県', '富山': '富山県', '石川': '石川県', '福井': '福井県', '山梨': '山梨県', '長野': '長野県', '岐阜': '岐阜県', '静岡': '静岡県', '愛知': '愛知県', '三重': '三重県', '滋賀': '滋賀県', '京都': '京都府', '大阪': '大阪府', '兵庫': '兵庫県', '奈良': '奈良県', '和歌山': '和歌山県', '鳥取': '鳥取県', '島根': '島根県', '岡山': '岡山県', '広島': '広島県', '山口': '山口県', '徳島': '徳島県', '香川': '香川県', '愛媛': '愛媛県', '高知': '高知県', '福岡': '福岡県', '佐賀': '佐賀県', '長崎': '長崎県', '熊本': '熊本県', '大分': '大分県', '宮崎': '宮崎県', '鹿児島': '鹿児島県', '沖縄': '沖縄県'};   // 画面に出す名前
+const PREF_READ = {'北海道': 'ほっかいどう', '青森': 'あおもり', '岩手': 'いわて', '宮城': 'みやぎ', '秋田': 'あきた', '山形': 'やまがた', '福島': 'ふくしま', '茨城': 'いばらき', '栃木': 'とちぎ', '群馬': 'ぐんま', '埼玉': 'さいたま', '千葉': 'ちば', '東京': 'とうきょう', '神奈川': 'かながわ', '新潟': 'にいがた', '富山': 'とやま', '石川': 'いしかわ', '福井': 'ふくい', '山梨': 'やまなし', '長野': 'ながの', '岐阜': 'ぎふ', '静岡': 'しずおか', '愛知': 'あいち', '三重': 'みえ', '滋賀': 'しが', '京都': 'きょうと', '大阪': 'おおさか', '兵庫': 'ひょうご', '奈良': 'なら', '和歌山': 'わかやま', '鳥取': 'とっとり', '島根': 'しまね', '岡山': 'おかやま', '広島': 'ひろしま', '山口': 'やまぐち', '徳島': 'とくしま', '香川': 'かがわ', '愛媛': 'えひめ', '高知': 'こうち', '福岡': 'ふくおか', '佐賀': 'さが', '長崎': 'ながさき', '熊本': 'くまもと', '大分': 'おおいた', '宮崎': 'みやざき', '鹿児島': 'かごしま', '沖縄': 'おきなわ'};   // 読み上げ
+// 地方ごとの並び（選ぶ画面の表の 1 行。地方の県を全部最善手で解くと地方ボーナス）
+const REGIONS = [
+  { name: '北海道・東北', prefs: ['北海道', '青森', '岩手', '宮城', '秋田', '山形', '福島'] },
+  { name: '関東', prefs: ['茨城', '栃木', '群馬', '埼玉', '千葉', '東京', '神奈川'] },
+  { name: '中部', prefs: ['新潟', '富山', '石川', '福井', '山梨', '長野', '岐阜', '静岡', '愛知'] },
+  { name: '近畿', prefs: ['三重', '滋賀', '京都', '大阪', '兵庫', '奈良', '和歌山'] },
+  { name: '中国', prefs: ['鳥取', '島根', '岡山', '広島', '山口'] },
+  { name: '四国', prefs: ['徳島', '香川', '愛媛', '高知'] },
+  { name: '九州・沖縄', prefs: ['福岡', '佐賀', '長崎', '熊本', '大分', '宮崎', '鹿児島', '沖縄'] },
+];
+const REGION_MAX = Math.max(...REGIONS.map(r => r.prefs.length));
+const PREF_ORDER = REGIONS.flatMap(r => r.prefs);
+// ドット絵を、陸の部分だけ画面の文字色で塗った小さな canvas にする（白は透明）。
+// 見た目の大きさは 1ドット = --dot（CSS）
+function dotCanvas(rows) {
+  const c = document.createElement('canvas'); c.width = rows[0].length; c.height = rows.length;
+  c.style.width = `calc(var(--dot, 2px) * ${c.width})`; c.style.height = `calc(var(--dot, 2px) * ${c.height})`;
+  const g = c.getContext('2d'); g.fillStyle = '#0a0a0a';
+  rows.forEach((row, y) => [...row].forEach((v, x) => { if (v === 'N') g.fillRect(x, y, 1, 1); }));
+  return c;
+}
+// ステージ：県番号の順。d が大きいほど難しい
+const LEVELS = Object.keys(KANA).map((name, d) => ({ name, d, pic: KANA[name] }));
+const MAX_D = LEVELS.length - 1;
+const PIX = { R: 0, Y: 1, G: 2, B: 3, W: 0, K: 1, N: 1 };
+
+// 面のドット絵（shape + pat の面もドット絵に直す）
+function levelPixels(lv) {
+  if (lv.pic) return lv.pic;
+  const rows = [];
+  lv.shape.forEach((row, y) => {
+    for (let dy = 0; dy < 2; dy++) {
+      let line = '';
+      [...row].forEach((ch, x) => { for (let dx = 0; dx < 2; dx++) line += ch === '#' ? lv.pat(x * 2 + dx, y * 2 + dy) : '.'; });
+      rows.push(line);
+    }
+  });
+  return rows;
+}
+
+// ---- 基本 ----
+// パネルの模様は 3×3 ドット（c[x + 3y]）。k 回、時計回りに 90° 回す（(x,y) → (2-y, x)）
+const rotColors = (c, k) => {
+  k = ((k % 4) + 4) % 4;
+  for (let n = 0; n < k; n++) { const r = []; for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++) r[(2 - y) + 3 * x] = c[x + 3 * y]; c = r; }
+  return c.slice();
+};
+const key = (x, y) => x + ',' + y;
+const inBoard = (x, y) => x >= 0 && y >= 0 && x < GW && y < GH;
+const clone = s => s.map(b => ({ x: b.x, y: b.y, c: b.c.slice() }));
+
+function picKey(s) {   // 位置をずらしても同じ絵なら同じ値
+  let mx = Infinity, my = Infinity;
+  for (const b of s) { mx = Math.min(mx, b.x); my = Math.min(my, b.y); }
+  return s.map(b => (b.x - mx) + ',' + (b.y - my) + ':' + b.c.join('')).sort().join('|');
+}
+function occOf(s, skip) { const o = new Set(); s.forEach((b, i) => { if (i !== skip) o.add(key(b.x, b.y)); }); return o; }
+
+// ブロック bi を点 (px,py) を軸に dir(+1 時計回り / -1 反時計回り) に 90° だけ回す。
+// 軸の角でほかのブロックに接していること、回る先が空いていること、回したあとも全部のブロックが
+// つながっている（島が分かれない）ことが条件。打てなければ null
+function moveOf(s, bi, px, py, dir) {
+  const b = s[bi];
+  const i = AROUND.findIndex(([dx, dy]) => b.x === px + dx && b.y === py + dy);
+  if (i < 0) return null;
+  const occ = occOf(s, bi);
+  let touch = false;
+  for (let j = 1; j <= 3; j++) { const [dx, dy] = AROUND[(i + j) % 4]; if (occ.has(key(px + dx, py + dy))) touch = true; }
+  if (!touch) return null;  // 角でほかのブロックに接していない
+  const [dx, dy] = AROUND[(i + dir + 4) % 4];
+  const x = px + dx, y = py + dy;
+  if (!inBoard(x, y) || occ.has(key(x, y))) return null;   // 回る先にブロックがある
+  const m = { bi, px, py, dir, steps: 1, x, y, c: rotColors(b.c, dir) };
+  if (!connected(applyMove(s, m))) return null;            // 島が分かれる
+  return m;
+}
+function movesAt(s, bi, px, py) { return [1, -1].map(d => moveOf(s, bi, px, py, d)).filter(Boolean); }
+// 同じ角を軸に、同じ向きへ続けて 180° 回す手（1 手と数える）。90° を 2 回打てるときだけ（途中も回る先も空いていて、島も分かれない）
+function halfTurnOf(s, m) {
+  const m2 = moveOf(applyMove(s, m), m.bi, m.px, m.py, m.dir);
+  return m2 && { ...m2, steps: 2 };
+}
+function corners(b) { return [[b.x, b.y], [b.x + 1, b.y], [b.x + 1, b.y + 1], [b.x, b.y + 1]]; }
+function applyMove(s, m) { const t = clone(s); t[m.bi] = { x: m.x, y: m.y, c: m.c }; return t; }
+
+// 全部のブロックが1つの島か。角だけで接しているものも同じ島とみなす
+// （辺だけだと、答えの 4×4 の正方形から 90° 回すと必ず島が分かれ、答えが作れないため）
+function connected(s) {
+  const occ = new Map(s.map((b, i) => [key(b.x, b.y), i]));
+  const seen = new Set([0]), st = [0];
+  while (st.length) {
+    const b = s[st.pop()];
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+      const j = occ.get(key(b.x + dx, b.y + dy));
+      if (j !== undefined && !seen.has(j)) { seen.add(j); st.push(j); }
+    }
+  }
+  return seen.size === s.length;
+}
+
+// 1手前になりうる状態をすべて求める（答えから逆にたどって問題を作るため）
+function prevStates(s) {
+  const res = [];
+  s.forEach((b, bi) => {
+    const occ = occOf(s, bi);
+    for (const [px, py] of corners(b)) {
+      const i = AROUND.findIndex(([dx, dy]) => b.x === px + dx && b.y === py + dy);
+      for (const d of [1, -1]) {
+        const [dx, dy] = AROUND[(i - d + 4) % 4];      // そこから d の向きに 90° 回すと今の場所に来る
+        const x = px + dx, y = py + dy;
+        if (!inBoard(x, y) || occ.has(key(x, y))) continue;
+        const t = clone(s); t[bi] = { x, y, c: rotColors(b.c, -d) };
+        if (!connected(t)) continue;
+        const m = moveOf(t, bi, px, py, d);
+        if (m && m.x === b.x && m.y === b.y) res.push(t);
+      }
+    }
+  });
+  return res;
+}
+
+function buildTarget(lv) {
+  const px = levelPixels(lv);
+  const h = px.length / 3, w = px[0].length / 3;   // 3×3 ドットで 1 パネル
+  const ox = Math.floor((GW - w) / 2), oy = Math.floor((GH - h) / 2);
+  const s = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const q = [];
+    for (let dy = 0; dy < 3; dy++) for (let dx = 0; dx < 3; dx++) q.push(px[y * 3 + dy][x * 3 + dx]);
+    s.push({ x: ox + x, y: oy + y, c: q.map(ch => PIX[ch] ?? 0) });
+  }
+  return s;
+}
+
+// くずしに使う乱数。字ごとに決まった Seed から作るので、同じ字は毎回同じくずしになる
+const SCRAMBLE_SEED = 'PataPict-1';   // くずしを作ったときの Seed（START_DATA と合わせるため、名前を変えてもそのまま）
+let rnd = Math.random;
+function seededRandom(str) {
+  let h = 2166136261;                       // 文字列 → 32bit（FNV-1a）
+  for (const ch of str) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
+  return () => {                            // mulberry32
+    h = (h + 0x6D2B79F5) | 0;
+    let t = Math.imul(h ^ (h >>> 15), 1 | h);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function scramble(target, steps) {
+  const goal = picKey(target);
+  for (let tries = 0; tries < 200; tries++) {
+    let s = clone(target);
+    const seen = new Set([picKey(s)]);
+    let ok = true;
+    for (let n = 0; n < steps; n++) {
+      const cand = prevStates(s).filter(t => connected(t) && !seen.has(picKey(t)));
+      if (!cand.length) { ok = false; break; }
+      s = cand[Math.floor(rnd() * cand.length)];
+      seen.add(picKey(s));
+    }
+    if (ok && picKey(s) !== goal) return s;
+  }
+  return clone(target);
+}
+
+// ---- ゲームの状態 ----
+let level = 0, target, start, state, history, moves, sel = null, anim = null, cleared = false;
+
+// ---- 難しさ ----
+// 必要な手数の下限。1手で動くのは1枚だけで、隣のマスへ1つ・向きは 90° だけ変わるので、
+// ブロックごとに「行き先までの距離」と「向きのずれ」の大きい方（偶奇もそろえる）が要る。
+// どのブロックをどのマスに入れるか（同じ模様は入れ替わってよい）は、合計がいちばん小さくなる組み合わせ。
+// 答えの絵をどこに置くかも、いちばん小さくなる所
+function moveCost(b, x, y, tc) {
+  const d = Math.abs(b.x - x) + Math.abs(b.y - y);
+  let best = Infinity;
+  for (let k = 0; k < 4; k++) {
+    if (rotColors(b.c, k).join('') !== tc) continue;
+    const r = Math.min(k, 4 - k);
+    if (r % 2 !== d % 2) continue;      // 1手ごとに位置と向きの偶奇が一緒に変わるので、合わない組み合わせは無理
+    best = Math.min(best, Math.max(d, r));
+  }
+  return best;
+}
+// 割り当て問題（ハンガリー法）。a[i][j] の i ごとに別の j を選んだ合計の最小
+function minAssign(a) {
+  const n = a.length, INF = 1e9, u = new Array(n + 1).fill(0), v = new Array(n + 1).fill(0), p = new Array(n + 1).fill(0), way = new Array(n + 1).fill(0);
+  for (let i = 1; i <= n; i++) {
+    p[0] = i; let j0 = 0; const minv = new Array(n + 1).fill(INF), used = new Array(n + 1).fill(false);
+    do {
+      used[j0] = true; const i0 = p[j0]; let delta = INF, j1 = 0;
+      for (let j = 1; j <= n; j++) if (!used[j]) {
+        const cur = Math.min(a[i0 - 1][j - 1], 1e6) - u[i0] - v[j];
+        if (cur < minv[j]) { minv[j] = cur; way[j] = j0; }
+        if (minv[j] < delta) { delta = minv[j]; j1 = j; }
+      }
+      for (let j = 0; j <= n; j++) if (used[j]) { u[p[j]] += delta; v[j] -= delta; } else minv[j] -= delta;
+      j0 = j1;
+    } while (p[j0] !== 0);
+    do { const j1 = way[j0]; p[j0] = p[j1]; j0 = j1; } while (j0);
+  }
+  let sum = 0; for (let j = 1; j <= n; j++) sum += Math.min(a[p[j] - 1][j - 1], 1e6);
+  return sum;
+}
+function lowerBound(s, t) {
+  const tc = t.map(b => b.c.join(''));
+  let sx0 = Infinity, sy0 = Infinity, sx1 = -Infinity, sy1 = -Infinity, tx0 = Infinity, ty0 = Infinity;
+  for (const b of s) { sx0 = Math.min(sx0, b.x); sy0 = Math.min(sy0, b.y); sx1 = Math.max(sx1, b.x); sy1 = Math.max(sy1, b.y); }
+  for (const b of t) { tx0 = Math.min(tx0, b.x); ty0 = Math.min(ty0, b.y); }
+  let best = Infinity;
+  for (let ox = sx0 - 2; ox <= sx1 + 2; ox++) for (let oy = sy0 - 2; oy <= sy1 + 2; oy++) {
+    const a = s.map(b => t.map((c, j) => moveCost(b, c.x - tx0 + ox, c.y - ty0 + oy, tc[j])));
+    best = Math.min(best, minAssign(a));
+  }
+  return best;
+}
+
+// 難しさ d（0〜MAX_D）に合った問題を作る。
+// 崩す手数を増やし、「必要な手数の下限」が目安 want に近いものを選ぶ（あ 7 手 → ろ 14 手）
+// 時間ではなく回数で区切る（時間で区切ると、端末の速さでくずしが変わるため）
+const MAKE_TRIES = 200;
+// あ行・か行・さ行（d = 0〜14）は、だんだん難しくなる入門。あ はチュートリアルで2手ほど。
+// た行からは今までどおり（目安 9 手 → ろ 14 手）
+const EASY_WANT = [2, 3, 3, 4, 4,  5, 5, 5, 6, 6,  7, 7, 8, 8, 8];
+function makeStart(target, d, seed) {
+  rnd = seededRandom(SCRAMBLE_SEED + ':' + seed);
+  const easy = d < EASY_WANT.length;
+  const want = easy ? EASY_WANT[d] : Math.round(7 + 7 * d / MAX_D);
+  const steps = easy ? Math.max(want + 1, Math.round(want * 1.5)) : Math.round(15 + 65 * d / MAX_D);   // 入門はくずす手数も少なく
+  let best = null, bestErr = Infinity;
+  for (let i = 0; i < MAKE_TRIES; i++) {
+    const s = scramble(target, steps);
+    const h = lowerBound(s, target);
+    const err = h >= want ? h - want : (want - h) * 3;   // 目安より簡単なのは避ける
+    if (err < bestErr) { bestErr = err; best = s; }
+    if (err === 0) break;
+  }
+  return best;
+}
+
+// @@DATA_START@@
+// 各県のくずし（固定）。_work/tools の gen_full.js が makeStart(target, lv.d, 県名) で作ったもの（1手 = 90°、島が分かれない手だけ）。
+// 1パネル = 「x,y,模様 9 つ（3×3 ドットを左上から横に、0=白 1=陸）」
+const START_DATA = {
+  '北海道': '18,17,000000001 19,18,011011011 20,18,000000100 18,18,110111110 19,19,111111111 20,19,111110110 18,20,101110100 19,20,111011001 20,21,011001001',
+  '青森': '18,18,000000000 19,18,011011011 20,17,000111011 17,19,100111111 19,19,010000010 20,19,110110110 18,21,110110110 19,20,111111001 20,20,110111111',
+  '岩手': '18,18,001001001 19,17,111111110 20,18,000000000 18,19,011011011 19,19,111111111 20,19,100100100 17,20,000001111 18,20,111111011 20,20,100000000',
+  '宮城': '18,18,000001001 19,18,000111111 19,17,011011010 18,19,001001001 19,19,111111110 20,18,000110100 18,20,001001000 19,20,110110010 20,21,000000000',
+  '秋田': '18,18,000000001 19,17,111111111 20,18,110110110 17,19,000001001 19,19,111111111 20,19,100100100 18,20,000000000 19,21,111111111 21,20,000111111',
+  '山形': '17,18,111111000 19,18,111111111 20,18,011011011 18,19,011011000 20,19,111111111 20,17,011011011 18,20,000000000 19,20,011111111 20,20,110100100',
+  '福島': '17,18,001000000 19,18,000001111 21,18,110100110 17,19,110110111 19,19,111111111 20,19,111111111 18,20,111111000 19,21,001001011 20,22,011111111',
+  '茨城': '18,18,000000000 19,18,111111110 20,18,000000000 17,19,011001000 19,19,111111111 21,19,000000001 18,21,111110100 19,21,111101111 20,20,100110011',
+  '栃木': '18,17,100110110 19,17,110111111 20,18,100110110 18,20,011011111 18,19,111111111 21,19,000111111 17,20,000000011 19,20,111111111 20,19,011001000',
+  '群馬': '18,17,000000000 17,18,011111111 21,17,100100100 18,19,011111111 19,19,111111111 20,19,110110110 18,20,001001001 19,20,111111110 20,18,111000000',
+  '埼玉': '18,17,000000110 19,18,000111111 21,18,100100000 17,19,110110111 19,19,111111111 20,19,111111011 18,19,001001001 19,20,111001000 21,20,110110110',
+  '千葉': '18,19,001111110 20,18,110111111 19,17,011111011 17,19,000001101 19,19,111111111 20,19,100000000 18,20,011011010 19,21,100110110 20,21,000000000',
+  '東京': '17,18,111111110 19,17,111011111 19,18,110110110 18,19,001000000 19,20,100111110 21,19,100111110 17,20,000000001 18,20,000000010 20,19,000100000',
+  '神奈川': '19,18,000000110 19,17,100000110 21,18,110110100 18,19,110110111 20,19,111111111 21,19,111111001 18,20,011011001 19,20,100000000 20,21,001111011',
+  '新潟': '17,19,000000010 17,18,000000000 21,18,100111010 18,19,011001000 19,19,110110000 20,19,111111100 17,20,010110111 19,20,111110000 20,20,110100000',
+  '富山': '18,18,011010000 18,17,000000001 21,18,011011011 18,19,111111111 17,19,111111111 20,18,111111111 19,20,111111111 19,19,011001001 20,20,111000000',
+  '石川': '18,19,000000000 18,17,001001001 20,18,111100101 18,18,001001000 17,20,110111011 19,20,000000011 18,20,111011001 19,19,111001000 20,20,000000000',
+  '福井': '18,17,000000000 19,18,111110110 20,17,110110100 17,19,000000000 19,21,111011110 19,19,111111011 18,20,001111011 19,22,110100000 19,20,000000000',
+  '山梨': '19,18,110111110 20,17,111111111 21,18,000001011 18,20,011111111 20,18,111111111 21,19,111111011 19,21,100100110 19,19,111000001 20,19,001000000',
+  '長野': '19,17,100100100 20,18,110110111 18,18,100100000 17,20,100100100 19,19,111111111 21,19,000001111 18,20,011001001 20,20,111011000 19,20,000000000',
+  '岐阜': '17,18,000000000 17,16,111111110 18,17,111111100 17,19,110110110 19,21,111111110 19,19,101111111 16,20,111110010 17,21,001001011 18,20,111111000',
+  '静岡': '17,19,100100000 19,17,100000110 21,17,000110111 18,20,111111000 20,18,111111110 21,19,111101100 17,20,011011011 19,21,000100110 20,20,011011000',
+  '愛知': '18,17,111111011 18,18,001001111 19,18,000000001 18,16,001111011 19,19,111111111 20,19,111111111 18,20,010011000 20,20,000101111 21,18,011001000',
+  '三重': '19,21,000000000 19,18,001001111 20,18,100100100 17,20,100000000 20,17,101111111 21,19,011011111 18,20,001111111 22,20,000100110 18,19,000000000',
+  '滋賀': '19,18,000000100 18,20,100111011 19,17,100110010 17,19,000111111 18,19,001100110 19,20,010110110 17,21,011001000 19,21,110111011 20,20,000001011',
+  '京都': '20,18,111110111 19,17,000001101 20,16,000000000 18,20,100100000 19,19,111111111 20,19,100100110 16,20,000000000 17,21,100100000 21,20,011110110',
+  '大阪': '18,21,000001111 16,19,010111111 19,19,000000100 17,20,000001000 16,20,111111111 19,20,100100100 16,22,110100010 17,21,111011011 20,20,100100000',
+  '兵庫': '19,18,000000111 21,18,011111011 22,19,000000000 18,18,110111111 19,19,111111111 20,18,111111110 18,21,011011000 18,20,010000001 21,20,100100100',
+  '奈良': '19,18,000000000 20,17,111111111 21,17,100100111 19,19,000000100 20,21,111111111 20,20,100100111 19,22,000011111 19,21,110111111 21,20,000000100',
+  '和歌山': '17,19,110110110 20,18,111111011 20,17,011000000 18,19,100110110 19,19,110111111 19,17,001001011 18,20,000000000 20,20,001011111 19,21,011111111',
+  '鳥取': '17,17,111000000 18,16,100100100 19,17,000000111 17,19,110111111 17,18,011111011 20,20,111111111 17,20,001001000 18,21,000000000 19,21,111000000',
+  '島根': '18,18,000000000 19,19,000100111 20,18,111010111 19,17,011001001 20,20,011111111 21,20,110000000 18,21,011111111 19,20,000000011 22,20,000000000',
+  '岡山': '18,18,001011111 20,18,111011111 21,17,100100111 19,21,111111111 17,17,111111111 20,19,110110100 18,20,001100111 19,19,011001001 21,20,000000101',
+  '広島': '17,18,011011011 20,17,111111110 20,18,111111111 18,18,011011111 19,19,111111111 21,19,111111111 20,20,000100001 19,18,000001100 22,19,101100001',
+  '山口': '20,19,100101100 19,17,001111011 20,18,000010011 18,17,111111011 18,18,111111111 21,20,111111111 18,20,000000000 19,21,000010000 19,19,101000111',
+  '徳島': '19,17,000111111 19,18,000000111 21,18,110110110 18,18,111100100 20,18,111111111 21,21,111111010 20,19,000000000 20,21,011011000 20,20,111100000',
+  '香川': '18,16,010000001 17,17,100000100 19,18,110100110 17,18,000001111 18,19,111111111 20,18,110100000 18,21,111111000 17,20,111111001 19,20,111011011',
+  '愛媛': '18,18,001000000 20,17,000011111 18,17,000001000 17,19,011010010 20,19,111111111 19,18,001111111 17,20,011000000 16,20,111011000 20,20,000000000',
+  '高知': '20,21,000000000 19,18,000000111 20,17,000000001 18,20,111011001 20,19,110110111 19,19,111111110 17,20,111111001 19,20,000000000 19,22,000100000',
+  '福岡': '19,18,010001100 18,17,111111111 20,17,111100000 18,19,000110111 21,20,111111111 20,19,111111100 20,20,001001000 18,20,011111111 21,19,000000000',
+  '佐賀': '18,19,011010100 20,19,111000000 21,18,001001000 17,19,011110111 20,20,111111111 19,18,001011111 16,20,100110111 19,19,000000001 19,21,000000000',
+  '長崎': '17,20,000110000 19,18,001100011 20,18,000000100 18,20,000100000 20,20,011001101 21,18,011001001 17,21,001000010 19,19,101111011 21,19,110110111',
+  '熊本': '20,19,000000000 19,21,011111111 21,18,110111100 17,19,101010011 18,21,111111111 19,19,111011000 17,20,110010000 20,17,111111011 19,20,000011111',
+  '大分': '19,19,111000000 19,18,001111111 22,19,111111000 18,22,111011111 20,20,111111111 21,18,000111110 18,20,001000000 19,21,001011011 21,20,011111101',
+  '宮崎': '19,19,001001001 21,19,011011111 19,17,001001001 19,20,000000001 20,18,111110111 22,19,001001001 18,21,000000000 19,22,100110111 20,19,000000111',
+  '鹿児島': '17,21,001001001 18,19,111111111 19,20,001011111 16,20,000000100 19,23,011011011 19,19,010111101 19,21,000001100 19,22,000010010 18,20,110000000',
+  '沖縄': '18,18,000000000 19,17,010000000 20,20,001111110 17,19,001100000 19,18,110111011 21,20,100000000 20,22,000000101 19,21,000110100 19,19,000000000',
+};
+// 想定の最短手数（Moves の分母）。180° も 1 手として、A*（下限を目安にした探索）で見つけた手数。だいたいの目安で、これより少なく解けてもよい
+const OPTIMAL = {'北海道': 3, '青森': 3, '岩手': 3, '宮城': 3, '秋田': 4, '山形': 6, '福島': 6, '茨城': 6, '栃木': 7, '群馬': 7, '埼玉': 7, '千葉': 6, '東京': 8, '神奈川': 8, '新潟': 9, '富山': 11, '石川': 11, '福井': 12, '山梨': 11, '長野': 10, '岐阜': 13, '静岡': 11, '愛知': 11, '三重': 12, '滋賀': 12, '京都': 11, '大阪': 14, '兵庫': 10, '奈良': 13, '和歌山': 11, '鳥取': 13, '島根': 11, '岡山': 12, '広島': 13, '山口': 11, '徳島': 14, '香川': 10, '愛媛': 11, '高知': 14, '福岡': 14, '佐賀': 13, '長崎': 12, '熊本': 13, '大分': 13, '宮崎': 11, '鹿児島': 15, '沖縄': 12};
+// @@DATA_END@@
+function startFromData(str) {
+  return str.split(' ').map(t => { const [x, y, c] = t.split(','); return { x: +x, y: +y, c: [...c].map(Number) }; });
+}
+
+function newPuzzle() {
+  const lv = LEVELS[level];
+  PAL = KANA_PAL;
+  const px = levelPixels(lv);
+  GW = GH = 40;   // 盤の端には実際は届かない広さ（見える範囲は駒に合わせてズームする）
+  target = buildTarget(lv);
+  start = START_DATA[lv.name] ? startFromData(START_DATA[lv.name]) : makeStart(target, lv.d, lv.name);
+  resetPuzzle();
+  resize();
+}
+function resetPuzzle() {
+  state = clone(start); history = []; moves = 0; sel = null; anim = null; flick = null; hover = null; cleared = false;
+  document.getElementById('clear').classList.remove('show');
+  updateInfo(); drawGoal(); setCamera(false);
+}
+function updateInfo() {
+  const lv = LEVELS[level];
+  document.getElementById('movesN').textContent = `${moves}/${OPTIMAL[lv.name] ?? '?'}`;
+  const bn = document.getElementById('bestN');
+  bn.textContent = lv.name in bestMoves ? `Best ${bestMoves[lv.name]}` : '';
+  bn.classList.toggle('best', isBest(lv.name));
+  // 説明書きは、まだ1字もクリアしていないときだけ出す（幅の狭い画面では CSS で出さない）
+  document.getElementById('help').style.display = Object.keys(bestMoves).length ? 'none' : '';
+  document.getElementById('undo').disabled = history.length === 0;
+}
+
+// ---- 描画 ----
+const cv = document.getElementById('board'), ctx = cv.getContext('2d');
+const gcv = document.getElementById('goal'), gctx = gcv.getContext('2d');
+let cs = 40, ox = 0, oy = 0;
+
+// ---- 見える範囲（カメラ）：駒の範囲に、周りを 0.5 マスずつ足した正方形を盤いっぱいに映す ----
+let cam = { x: 0, y: 0, size: 9 };
+function camTarget() {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const b of state) { x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + 1); y1 = Math.max(y1, b.y + 1); }
+  const size = Math.max(x1 - x0, y1 - y0) + 1;   // まわりに 0.5 マスずつの余白
+  return { x: (x0 + x1) / 2 - size / 2, y: (y0 + y1) / 2 - size / 2, size };
+}
+function applyCam() {
+  cs = Math.floor(Math.min(cv.width, cv.height) / cam.size);
+  ox = Math.round(cv.width / 2 - (cam.x + cam.size / 2) * cs);
+  oy = Math.round(cv.height / 2 - (cam.y + cam.size / 2) * cs);
+}
+let camAnim = 0;
+// animated なら 0.3 秒かけてなめらかに動かす
+function setCamera(animated) {
+  const to = camTarget();
+  const id = ++camAnim;
+  if (!animated) { cam = to; applyCam(); draw(); return; }
+  const from = { ...cam }, t0 = performance.now();
+  const loop = () => {
+    if (id !== camAnim) return;
+    const k = Math.min(1, (performance.now() - t0) / 300), e = 1 - Math.pow(1 - k, 3);
+    cam = { x: from.x + (to.x - from.x) * e, y: from.y + (to.y - from.y) * e, size: from.size + (to.size - from.size) * e };
+    applyCam(); draw();
+    if (k < 1) requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+
+// 盤ができるだけ大きくなる並べ方を選ぶ：縦（見出しが上）か横（見出しが左、Menu などが右）
+const GOAL_MAX = 180, GOAL_MIN = 90;
+function layout() {
+  const app = document.getElementById('app'), head = document.getElementById('headRow');
+  const side = document.getElementById('side'), main = document.getElementById('headMain');
+  app.style.setProperty('--board', '0px');   // 盤がはみ出して画面の幅が広がったままはからないよう、いったん小さく
+  const W = innerWidth - 20, H = innerHeight - 20 - rabbitReserve();   // 下はウサギの分あける
+  const setGoal = g => { gcv.style.width = gcv.style.height = g + 'px'; };
+  // 縦：GOAL は右の Menu の列を除いた幅に収める。盤の幅が決まると見出しの幅も変わるので 2 回はかる
+  app.classList.remove('wide');
+  // 見出しの段（GOAL＋右の列）がつぶれないよう、画面の幅は盤より狭くしない。背の低い画面で盤が小さくても、見出しは最小の大きさを保つ
+  const headMin = () => Math.min(W, side.offsetWidth + 10 + GOAL_MIN + 12);
+  const tallWidth = t => (Math.max(t, headMin()) + 20) + 'px';
+  let tall = W;
+  for (let i = 0; i < 2; i++) {
+    app.style.maxWidth = tallWidth(tall);
+    // GOAL の横に説明が 1 行 180px 以上で入らなければ出さない（細い列で折り返して見出しが縦に長くなるのを防ぐ）
+    const x = Math.max(tall, headMin()), gs = Math.max(GOAL_MIN, Math.min(GOAL_MAX, x - side.offsetWidth - 10 - 12));
+    app.classList.toggle('noHelp', x - side.offsetWidth - 10 - (gs + 12) - 10 < 180);
+    setGoal(Math.max(GOAL_MIN, Math.min(GOAL_MAX, Math.max(tall, headMin()) - side.offsetWidth - 10 - 12)));
+    tall = Math.max(100, Math.min(W, H - head.offsetHeight - 8));
+  }
+  // 横：盤の高さは画面いっぱい
+  app.classList.add('wide'); app.style.maxWidth = 'none'; setGoal(GOAL_MAX);   // 横の並べ方にしてから幅をはかる
+  const wide = Math.min(H, W - main.offsetWidth - side.offsetWidth - 32);
+  const useWide = wide > tall;
+  app.classList.toggle('wide', useWide);
+  if (useWide) app.classList.remove('noHelp');
+  app.style.maxWidth = useWide ? 'none' : tallWidth(tall);
+  if (useWide) setGoal(GOAL_MAX);
+  else setGoal(Math.max(GOAL_MIN, Math.min(GOAL_MAX, Math.max(tall, headMin()) - side.offsetWidth - 10 - 12)));
+  app.style.setProperty('--board', Math.floor(useWide ? wide : tall) + 'px');
+}
+function resize() {
+  layout();
+  const r = cv.getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  applyCam();
+  const g = Math.round(gcv.getBoundingClientRect().width * dpr); gcv.width = g; gcv.height = g;
+  drawGoal(); draw();
+}
+
+// fills を渡すと、4 つのマス（左上・右上・右下・左下）をその色で塗る（GOAL の虹色など）
+function drawBlock(c, x, y, size, colors, alpha = 1, fills = null) {
+  // 継ぎ目が出ないよう、少し重ねて塗る
+  // 3×3 ドット（f[x + 3y]）。ドットの境目は整数に丸める
+  const o = 0.5, f = fills || colors.map(k => PAL.fill[k]), e = [0, Math.round(size / 3), Math.round(size * 2 / 3), size];
+  c.globalAlpha = alpha;
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) {
+    c.fillStyle = f[i + 3 * j];
+    c.fillRect(x + e[i], y + e[j], e[i + 1] - e[i] + (i < 2 ? o : 0), e[j + 1] - e[j] + (j < 2 ? o : 0));
+  }
+  const lw = Math.max(1, Math.round(size / 24));
+  c.strokeStyle = PAL.edge; c.lineWidth = lw;
+  c.strokeRect(x + lw / 2, y + lw / 2, size - lw, size - lw);
+  c.globalAlpha = 1;
+}
+
+function drawGoal() {
+  if (!target) return;
+  const W = gcv.width;
+  gctx.clearRect(0, 0, W, W);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const b of target) { x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + 1); y1 = Math.max(y1, b.y + 1); }
+  const s = Math.floor(W / Math.max(x1 - x0, y1 - y0));
+  const gx = (W - s * (x1 - x0)) / 2, gy = (W - s * (y1 - y0)) / 2;
+  // 一度でもクリアした字は、GOAL の字（黒いドット）に虹色を 50% 乗せる。色は選ぶ画面の字と同じく、左上のドットから (x+y) で 7 色
+  const done = LEVELS[level] && LEVELS[level].name in bestMoves;
+  for (const b of target) {
+    const dx = (b.x - x0) * 3, dy = (b.y - y0) * 3;
+    const fills = done ? b.c.map((k, q) => k === 1 ? mix(PAL.fill[1], RAINBOW[(dx + q % 3 + dy + Math.floor(q / 3)) % RAINBOW.length], GOAL_RAINBOW) : PAL.fill[k]) : null;
+    drawBlock(gctx, gx + (b.x - x0) * s, gy + (b.y - y0) * s, s, b.c, 1, fills);
+  }
+}
+const GOAL_RAINBOW = 0.5;   // クリアしたことのある字の GOAL に乗せる虹色の濃さ
+
+function draw() {
+  if (!state) return;
+  ctx.clearRect(0, 0, cv.width, cv.height);
+  // ブロック（動いているものは最後に上へ描く）
+  const dragging = !anim && flick && !flick.done && flick.m && flick.p > 0;   // 指に合わせて傾けているブロック
+  const moving = anim ? anim.bi : dragging ? flick.bi : -1;
+  state.forEach((b, i) => {
+    if (i === moving) return;
+    drawBlock(ctx, ox + b.x * cs, oy + b.y * cs, cs, b.c);
+  });
+
+  const hl = flick && !flick.done ? flick : hover;   // 押しているブロック、またはマウスを載せた回せるブロック
+  if (!anim && hl && !dragging) {
+    const b = state[hl.bi];
+    ctx.strokeStyle = ACCENT; ctx.lineWidth = 2;
+    ctx.strokeRect(ox + b.x * cs + 1, oy + b.y * cs + 1, cs - 2, cs - 2);
+    if (hl === flick && flick.pv) drawPivot(flick.pv.px, flick.pv.py, true);   // 押しているあいだ、軸の角と円を見せる
+  }
+
+  // 動いているブロック
+  let rot = null;
+  if (anim) {
+    const t = Math.min(1, (performance.now() - anim.t0) / anim.dur);
+    const e = 1 - Math.pow(1 - t, 3);
+    rot = { px: anim.px, py: anim.py, a: anim.a0 + (anim.a1 - anim.a0) * e };
+  } else if (dragging) rot = { px: flick.m.px, py: flick.m.py, a: flick.m.dir * QUARTER * flick.p };
+  if (rot) {
+    const b = state[moving];
+    ctx.save(); ctx.translate(ox + rot.px * cs, oy + rot.py * cs); ctx.rotate(rot.a);
+    const x = (b.x - rot.px) * cs, y = (b.y - rot.py) * cs;
+    drawBlock(ctx, x, y, cs, b.c);
+    ctx.restore();
+    drawPivot(rot.px, rot.py, dragging);   // 指で回しているあいだは円も
+  }
+}
+// 回転の軸になる角の印。ring なら軸のまわりに 1 マス半径の円の線も（指の下の点が隠れても軸がわかるように）
+function drawPivot(px, py, ring = false) {
+  if (ring) {
+    ctx.beginPath(); ctx.arc(ox + px * cs, oy + py * cs, cs, 0, Math.PI * 2);
+    ctx.strokeStyle = ACCENT; ctx.lineWidth = 2; ctx.stroke();
+  }
+  ctx.beginPath(); ctx.arc(ox + px * cs, oy + py * cs, cs * .13, 0, Math.PI * 2);
+  ctx.fillStyle = ACCENT; ctx.fill();
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.stroke();
+}
+
+// ---- 効果音 ----
+// iPhone の消音スイッチ（サイレントモード）がオンでも鳴らす（DIGRI と同じしくみ）：
+//  ・audioSession を 'playback' に
+//  ・聞こえないほど小さい音を <audio> でずっと流し、ページを「再生中」に保つ（効果音だけだと 1 音鳴ったあと黙るため）
+//  ・音はすべて master gain と compressor を通す。running でない間は音を予約しない（戻った瞬間にまとめて鳴るのを防ぐ）
+//  ・止まったまま戻らないときは、次に触ったとき・問題を始めるときに作り直す
+let actx = null, master = null, unlocked = false, keepEl = null, lastCT = -1, lastWall = 0;
+function initAudio() {
+  if (!actx) {
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (e) { }
+    try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return; }
+    master = actx.createGain(); master.gain.value = 1;
+    const comp = actx.createDynamicsCompressor();
+    comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 6; comp.attack.value = .003; comp.release.value = .15;
+    master.connect(comp); comp.connect(actx.destination);
+    unlocked = false; lastCT = -1; lastWall = 0;
+    voiceWarm();
+  }
+  // iPhone では 'suspended' のほか 'interrupted' もあるので、'running' 以外はすべて resume
+  if (actx.state !== 'running') { try { const r = actx.resume(); if (r && r.catch) r.catch(() => { }); } catch (e) { } }
+  if (!unlocked) {   // ホーム画面から開いたアプリでは、触ったときに無音を 1 回鳴らさないと鳴らないことがある
+    try { const b = actx.createBuffer(1, 1, 22050), src = actx.createBufferSource(); src.buffer = b; src.connect(actx.destination); src.start(0); unlocked = true; } catch (e) { }
+  }
+  keepAlive();
+}
+function silentWavURL() {
+  const sr = 8000, n = sr, b = new ArrayBuffer(44 + n * 2), v = new DataView(b);
+  const w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, (i & 1) ? 1 : -1, true);   // ほぼ無音（完全な 0 だと省かれることがあるので、ごく小さく揺らす）
+  return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+}
+function keepAlive() {
+  if (document.hidden) return;
+  if (!keepEl) {
+    keepEl = document.createElement('audio'); keepEl.src = silentWavURL(); keepEl.loop = true; keepEl.preload = 'auto';
+    keepEl.setAttribute('playsinline', ''); keepEl.setAttribute('x-webkit-airplay', 'deny');
+  }
+  if (keepEl.paused) { const r = keepEl.play(); if (r && r.catch) r.catch(() => { }); }
+}
+// 音のしくみを作り直す（問題を始めるときと、止まったまま戻らないとき）
+function audioReset() {
+  try { if (actx) actx.close(); } catch (e) { }
+  actx = null; master = null;
+  if (keepEl) { try { keepEl.pause(); } catch (e) { } keepEl = null; }
+  initAudio();
+}
+// running なのに時間が進んでいなければ、止まっている
+function audioStale() {
+  if (!actx || actx.state !== 'running') return false;
+  const now = performance.now(), ct = actx.currentTime, stale = lastCT >= 0 && ct === lastCT && now - lastWall > 500;
+  lastCT = ct; lastWall = now;
+  return stale;
+}
+for (const ev of ['pointerdown', 'touchend', 'keydown'])
+  window.addEventListener(ev, () => { if (actx && (actx.state !== 'running' || audioStale())) audioReset(); else if (actx) initAudio(); }, { passive: true });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (keepEl && !keepEl.paused) keepEl.pause(); } else if (actx) initAudio(); });
+window.addEventListener('pageshow', () => { if (actx) initAudio(); });
+const audioOK = () => actx && actx.state === 'running';
+// やわらかい音だけ（ノイズは使わない）：正弦波・三角波に、立ち上がりと減衰をなだらかに付ける
+function tone(freq, at, dur, vol, type = 'sine', glide = 0, attack = 0.012) {
+  if (!audioOK()) return;
+  const t = actx.currentTime + at, o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  if (glide) o.frequency.exponentialRampToValueAtTime(freq * glide, t + dur * 0.6);
+  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(master); o.start(t); o.stop(t + dur + 0.02);
+}
+// 鈴のような音：基音と、小さく 2 倍の音
+function bell(freq, at, dur, vol) { tone(freq, at, dur, vol); tone(freq * 2, at, dur * 0.6, vol * 0.25); }
+// 回りきったとき（strong）は「ポン」、傾き始め・手が切り替わったときは小さな「ぷ」
+function playPata(strong) {
+  if (!actx) return;
+  if (strong) { tone(660, 0, 0.18, 0.16, 'sine', 0.8); tone(330, 0, 0.2, 0.08, 'triangle', 0.85); }
+  else tone(990, 0, 0.07, 0.04, 'sine', 0.9);
+}
+// 問題を始めたとき：「ポロン」と上がる 2 音に続けて、明るく駆け上がるひとフレーズ（ソ・ド・ミ・ソ）と、きらっと
+function playStart() {
+  if (!actx) return;
+  bell(659.25, 0, 0.35, 0.07); bell(987.77, 0.09, 0.5, 0.07);
+  [[783.99, .22], [1046.5, .28], [1318.5, .34], [1568, .40]].forEach(([f, st], i) => bell(f, st, i === 3 ? 0.7 : 0.3, i === 3 ? 0.065 : 0.05));
+  [523.25, 659.25, 783.99].forEach(f => tone(f, .40, 0.8, 0.025, 'triangle', 0, 0.04));   // うしろにやわらかい和音（ド・ミ・ソ）
+  tone(2093, .52, 0.3, 0.018); tone(2637, .58, 0.3, 0.015);
+}
+
+// ---- 声（_work/voice_synth.js のフォルマント合成から、child の声のしゃべりに要る部分だけ） ----
+// かなを声にする。外のファイルは使わない。合成は重い（PC で声 1 秒あたり 20〜30ms、スマホはその数倍）ので、
+// 一度作った声は覚えておいて使い回す。
+const VOICE_VOL = 0.5;   // 声の音量（合成した声のピークは 0.5。効果音と並ぶくらいに）
+// 声の高さ（半音）。クリアの声（+CLEAR_PITCH）が child そのままの高さになるよう、ふだんは 2 半音下げる
+const VOICE_PITCH = -2;
+const VOICE = { f0: 430 * Math.pow(2, VOICE_PITCH / 12), fs: 1.30, mora: 125, vib: 20, blip: 0.12 };   // child。mora は 1 拍の母音の長さ(ms)
+const V_VOWELS = {
+  a: [892, 1481, 2961], i: [356, 2783, 3444], u: [443, 1651, 2820],
+  e: [533, 2334, 3055], o: [520, 984, 3000], N: [260, 1200, 2400],
+};
+// かな → [子音, 母音]。区切り：/ = 短い間、// = 長い間、- = 長音、_ = 促音
+const V_KANA = (() => {
+  const m = {}, rows = {
+    '': 'あいうえお', k: 'かきくけこ', g: 'がぎぐげご', s: 'さしすせそ', z: 'ざじずぜぞ', t: 'たちつてと', d: 'だぢづでど',
+    n: 'なにぬねの', h: 'はひふへほ', b: 'ばびぶべぼ', p: 'ぱぴぷぺぽ', m: 'まみむめも', r: 'らりるれろ',
+  };
+  for (const c in rows) [...rows[c]].forEach((k, i) => m[k] = [c, 'aiueo'[i]]);
+  Object.assign(m, {
+    'し': ['S', 'i'], 'じ': ['z', 'i'], 'ち': ['c', 'i'], 'つ': ['c', 'u'], 'ぢ': ['z', 'i'], 'づ': ['z', 'u'], 'ふ': ['F', 'u'],
+    'や': ['y', 'a'], 'ゆ': ['y', 'u'], 'よ': ['y', 'o'], 'わ': ['w', 'a'], 'を': ['', 'o'], 'ん': ['', 'N'],
+    'ぁ': ['', 'a'], 'ぃ': ['', 'i'], 'ぅ': ['', 'u'], 'ぇ': ['', 'e'], 'ぉ': ['', 'o'],
+    'しゃ': ['S', 'a'], 'しゅ': ['S', 'u'], 'しょ': ['S', 'o'], 'じゃ': ['z', 'a'], 'じゅ': ['z', 'u'], 'じょ': ['z', 'o'],
+    'ちゃ': ['c', 'a'], 'ちゅ': ['c', 'u'], 'ちょ': ['c', 'o'],
+    'ー': ['', '-'], 'っ': ['', '_'], '、': ['', '/'], ' ': ['', '/'], '。': ['', '//'], '！': ['', '//'], '？': ['', '//'],
+  });
+  // 拗音。3 つめの 1 は、子音から「い」の構えを通って母音へ向かう印
+  for (const [k, c] of [['き', 'k'], ['ぎ', 'g'], ['に', 'n'], ['ひ', 'h'], ['び', 'b'], ['ぴ', 'p'], ['み', 'm'], ['り', 'r']])
+    [['ゃ', 'a'], ['ゅ', 'u'], ['ょ', 'o']].forEach(([y, v]) => m[k + y] = [c, v, 1]);
+  return m;
+})();
+// カタカナはひらがなにして、読める字だけを並べる
+// 「きゃ」のような 2 文字で 1 拍のものは、先に 2 文字で引く
+function vKanaList(s) {
+  s = [...s].map(ch => { const c = ch.charCodeAt(0); return c >= 0x30A1 && c <= 0x30F6 ? String.fromCharCode(c - 0x60) : ch; }).join('');
+  const out = [];
+  for (let i = 0; i < s.length; i++) {
+    if (V_KANA[s.substr(i, 2)] && 'ゃゅょ'.includes(s[i + 1])) { out.push(s.substr(i, 2)); i++; }
+    else if (V_KANA[s[i]]) out.push(s[i]);
+  }
+  return out;
+}
+// 子音の調音位置ごとの、開放直後の [F2, F3]
+const V_LOCUS = {
+  lab: { a: [1379, 2801], i: [2615, 3308], u: [1517, 2744], e: [2202, 2997], o: [937, 2850] },
+  alv: { a: [1709, 2981], i: [2660, 3363], u: [1869, 2867], e: [2256, 3132], o: [1339, 2882] },
+  vel: { a: [1549, 2663], i: [2764, 3677], u: [1491, 2668], e: [2577, 3116], o: [979, 2698] },
+  sib: { a: [1674, 3040], i: [2425, 3292], u: [1809, 2973], e: [2112, 3022], o: [1460, 3006] },
+  glo: { a: [1427, 2967], i: [2775, 3563], u: [1505, 2746], e: [2408, 3090], o: [905, 2907] },
+};
+const V_PLACE = { p: 'lab', b: 'lab', m: 'lab', F: 'lab', t: 'alv', d: 'alv', n: 'alv', k: 'vel', g: 'vel', s: 'sib', z: 'sib', S: 'sib', c: 'sib', h: 'glo' };
+const V_STOPS = { p: 1, b: 1, t: 1, d: 1, k: 1, g: 1, c: 1 }, V_VOICED = { b: 1, d: 1, g: 1, z: 1 };
+const V_GAIN = { a: 1.00, i: 3.05, u: 5.72, e: 3.01, o: 4.02, N: 4.0 };   // 母音ごとの音量のそろえ
+const V_TAILUP = { i: 1.16 }, V_MGAIN = { a: 1.55, i: 0.90, u: 0.85, e: 1.25, o: 1.55, N: 1.0 };
+const vowF = (v, fs) => (V_VOWELS[v] || V_VOWELS.a).map(f => f * fs);
+function vLocus(c, v, fs) {
+  if (c === 'y') return vowF('i', fs);
+  if (c === 'w') return vowF('u', fs);
+  if (c === 'r') return [350 * fs, 1400 * fs, 1750 * fs];
+  const pl = V_PLACE[c];
+  if (!pl) return vowF(v, fs);
+  let L = V_LOCUS[pl][v] || V_LOCUS[pl].a;
+  if (pl === 'vel') L = [L[0], Math.max(L[0] + 380, 1700)];
+  return [pl === 'glo' ? vowF(v, fs)[0] : 250 * fs, L[0] * fs, L[1] * fs];
+}
+// 破裂・摩擦の雑音。shape 1 = 中域に鋭い山、2 = 高域上がり、3 = 高域下がり
+function vNoise(c, v, fs) {
+  const front = v === 'i' || v === 'e';
+  switch (c) {
+    case 'p': return { hz: 800 * fs, shape: 3, amp: 0.016, dur: 0.012, vot: 0.030 };
+    case 'b': return { hz: 360 * fs, shape: 3, amp: 0.052, dur: 0.014, vot: 0.012 };
+    case 't': return { hz: 2800 * fs, shape: 2, amp: 0.008, dur: 0.010, vot: 0.028 };
+    case 'd': return { hz: 2400 * fs, shape: 2, amp: 0.065, dur: 0.012, vot: 0.012 };
+    case 'k': return { hz: (front ? 2900 : 1700) * fs, shape: 1, amp: 0.01, dur: 0.022, vot: 0.057, dbl: 1 };
+    case 'g': return { hz: (front ? 2500 : 1550) * fs, shape: 1, amp: 0.030, dur: 0.020, vot: 0.012 };
+    case 's': return { hz: 7200, shape: 2, amp: 0.035, dur: 0.038 };
+    case 'S': return { hz: 3400, shape: 1, amp: 0.0475, dur: 0.052 };
+    case 'z': return { hz: 4900, shape: 2, amp: 0.0225, dur: 0.028 };
+    case 'c': return { hz: 3500, shape: 2, amp: 0.0175, dur: 0.024, vot: 0.030 };
+    case 'F': return { hz: 950, shape: 3, amp: 0.026, dur: 0.062 };
+    case 'h': return { hz: 0, shape: 0, amp: 0.17, dur: 0.065, through: true };
+  }
+  return null;
+}
+// かな列 → 声の形（フォルマント・音量・雑音など）の時間変化のキーフレーム
+function vFrames(list, P) {
+  const fs = P.fs, F = [];
+  let t = 0, prevV = null, VG = 1;
+  const kf = (tt, o) => {
+    const f = Object.assign({ t: tt, f1: 800 * fs, f2: 1300 * fs, f3: 2800 * fs, b1: 80, b2: 110, b3: 170, av: 0, af: 0, nz: 0, nhz: 0, nsh: 1, thru: 0, vb: 0, f0m: 1, nzf: 0, n4: 0 }, o);
+    f.av *= 1 + (VG - 1) * (1 - Math.min(1, f.nz || 0));   // 母音ごとの音量のそろえは口の経路だけ
+    F.push(f);
+  };
+  for (let i = 0; i < list.length; i++) {
+    const e = V_KANA[list[i]], nx = V_KANA[list[i + 1]], nextIsLong = !!(nx && nx[1] === '-');
+    const c = e[0], v = e[1];
+    if (v === '//') { kf(t, { av: 0 }); t += P.mora / 1000 * 1.7; kf(t, { av: 0 }); continue; }
+    if (v === '/') { kf(t, { av: 0 }); t += P.mora / 1000 * 0.9; kf(t, { av: 0 }); continue; }
+    if (v === '_') { kf(t, { av: 0 }); t += 0.075; kf(t, { av: 0 }); continue; }
+    if (v === '-') {
+      if (prevV) {
+        VG = V_GAIN[prevV] || 1; const Vp = vowF(prevV, fs), w = { f1: Vp[0], f2: Vp[1], f3: Vp[2] };
+        kf(t, { ...w, av: 0.90 }); t += P.mora / 1000; kf(t, { ...w, av: 0.82 });
+        if (!nextIsLong) { t += 0.030; kf(t, { ...w, av: 0 }); t += 0.040; }
+      }
+      continue;
+    }
+    const V = v === 'N' ? [260 * fs, 1200 * fs, 2400 * fs] : vowF(v, fs);
+    VG = V_GAIN[v] || 1;
+    const pal = !!e[2], pbg = pal ? 3.4 : 1;   // 拗音は「い」の渡りで破裂が埋もれるので強める
+    const L = vLocus(c, pal ? 'i' : (v === 'N' ? 'a' : v), fs), nsp = vNoise(c, v === 'N' ? 'a' : v, fs), PI = vowF('i', fs);
+    const glide = () => { if (pal) { kf(t, { f1: PI[0], f2: PI[1], f3: PI[2], av: 0.92 }); t += 0.022; } };
+    const vd = Math.max(0.05, P.mora / 1000), vo = !!V_VOICED[c];
+    const nasal = c === 'n' || c === 'm' || v === 'N';
+    const NL = c === 'm' ? [285 * fs, 950 * fs, 2100 * fs] : [400 * fs, 1500 * fs, 2400 * fs];
+    const toV = (extra = {}) => kf(t, { f1: V[0], f2: V[1], f3: V[2], av: 1, af: 0, ...extra });
+    if (V_STOPS[c]) {
+      // 閉鎖 → 開放の破裂 → 気音 → 母音。有声破裂は閉鎖の終わりで声帯が鳴り、鼻へ息が抜ける
+      const vb = vo ? 0.55 : 0, clo = vo ? 0.050 : 0.062, barT = clo * 0.25, ramp = Math.min(0.003, barT * 0.3);
+      const nzv = vo ? 1.2 : 0, nav = vo ? 0.42 : 0;
+      const cl = { af: 0, vb: 0, nz: 0, f1: 180 * fs, f2: L[1], f3: L[2], b1: 90 };
+      kf(t, { av: 0, ...cl }); t += clo * 0.30; kf(t, { av: 0, ...cl }); t += 0.004;
+      const bar = { av: nav, af: 0, nz: nzv, f0m: 0.31, f1: 270 * fs, f2: L[1], f3: L[2], b1: 320, b2: 600, b3: 800 };
+      kf(t, { ...bar, vb: 0 }); t += clo * 0.70 - barT - 0.004; kf(t, { ...bar, vb: 0 }); t += ramp;
+      kf(t, { ...bar, vb }); t += barT - ramp - 0.0015; kf(t, { ...bar, vb }); t += 0.0015;
+      const R = { f1: L[0], f2: L[1], f3: L[2], nhz: nsp.hz, nsh: nsp.shape };
+      kf(t, { ...R, av: vo ? 0.42 : 0, af: 0, vb: vb * 0.35, f0m: vo ? 0.70 : 1, b1: vo ? 170 : 220 }); t += 0.004;
+      if (nsp.dbl) {   // 軟口蓋音の二重破裂
+        kf(t, { ...R, av: vo ? 0.45 : 0, af: nsp.amp * pbg * 0.38, f0m: vo ? 0.73 : 1.02, b1: vo ? 160 : 220 }); t += 0.007;
+        kf(t, { ...R, av: vo ? 0.45 : 0, af: nsp.amp * pbg * 0.12, f0m: vo ? 0.75 : 1.03, b1: vo ? 160 : 220 }); t += 0.005;
+      }
+      kf(t, { ...R, av: vo ? 0.48 : 0, af: nsp.amp * pbg, vb: vb * 0.2, f0m: vo ? 0.76 : 1.04, b1: vo ? 150 : 220 }); t += nsp.dur;
+      kf(t, { f1: (L[0] + V[0]) / 2, f2: L[1], f3: L[2], av: vo ? 0.66 : 0, af: vo ? 0.013 : 0.048, thru: 1, f0m: vo ? 0.83 : 1.06, b1: vo ? 125 : 300 });
+      t += Math.max(0.004, (nsp.vot || 0.020) - nsp.dur);
+      kf(t, { f1: L[0], f2: L[1], f3: L[2], av: vo ? 0.80 : 0.68, af: 0, b1: vo ? 110 : 140, f0m: vo ? 0.90 : 1.08 });
+      t += vo ? 0.030 : 0.044; glide(); toV();
+    } else if (nsp) {
+      // 摩擦。8ms で立ち上げ、摩擦の間は声を出さない（は行は母音の共鳴を通す）
+      const th = nsp.through ? 1 : 0, Q = th ? V : L, fr = { f1: Q[0], f2: Q[1], f3: Q[2], av: vo ? 0.25 : 0, nhz: nsp.hz, nsh: nsp.shape, thru: th, b1: th ? 110 : 200 };
+      kf(t, { ...fr, af: 0 }); t += 0.008;
+      kf(t, { ...fr, af: nsp.amp * pbg }); t += nsp.dur * 0.82;
+      kf(t, { ...fr, af: nsp.amp * pbg * 0.92 }); t += nsp.dur * 0.18;
+      kf(t, { f1: L[0], f2: L[1], f3: L[2], av: 0.62, af: nsp.amp * 0.06, nhz: nsp.hz, nsh: nsp.shape, thru: th }); t += 0.040;
+      glide(); toV();
+    } else if (nasal && c) {
+      // 鼻音。基音もフォルマントも「ん」から母音へ連続的に移す
+      const NZ = c === 'm' ? 1000 * fs : 1700 * fs;
+      const RL = c === 'm' ? [L[0], 850 * fs, 2250 * fs] : [L[0], 1800 * fs, 2650 * fs];
+      const N4 = c === 'm' ? 0 : ({ i: 0.80, u: 0.60, o: 0.60 }[v] || 1);
+      const cv = c === 'n' ? ({ a: 'i', i: 'u' }[v] || v) : v, NF0 = c === 'n' ? 0.78 : 1;
+      const nd = c === 'n' ? ({ i: 0.81, u: 0.62, o: 0.62 }[v] || 1) : 1;
+      let mg = (V_MGAIN[cv] || 1) * (c === 'n' ? 0.5 * ({ i: 0.77, u: 0.50, o: 0.52 }[v] || 1) : 1);
+      if (c === 'n' && (v === 'a' || v === 'i')) mg *= 1.75;
+      const lerp = (a, b, x) => a + (b - a) * x;
+      const NKF = (k, avv, nzz) => kf(t, { av: avv, nz: nzz, nzf: NZ, n4: N4, f0m: lerp(NF0, 1, k * k),
+        f1: lerp(NL[0], V[0], k * 0.85), f2: lerp(NL[1], RL[1], k), f3: lerp(NL[2], RL[2], k),
+        b1: lerp(300, 150, k), b2: lerp(400, 130, k), b3: lerp(500, 200, k) });
+      const AE = c === 'n' ? [0.18, 0.34, 0.58, 0.85, 1.10] : [0.32, 0.90, 0.92, 0.95, 1.00];
+      NKF(0.00, AE[0] * mg, 1.00); t += 0.010 * nd;
+      NKF(0.06, AE[1] * mg, 1.00); t += (c === 'n' ? 0.026 : 0.020) * nd;
+      NKF(0.26, AE[2] * mg, 0.96); t += (c === 'n' ? 0.026 : 0.020) * nd;
+      NKF(0.52, AE[3] * mg, 0.86); t += 0.016 * nd;
+      NKF(0.74, AE[4] * mg, 0.62); t += 0.010 * nd;
+      NKF(0.84, 1.00, 0.44); t += 0.006 * nd;
+      NKF(0.92, 1.00, 0.26); t += 0.018 * nd;
+      NKF(0.97, 1.00, 0.12); t += 0.026 * nd; glide();
+      toV({ nz: v === 'N' ? 1 : 0, nzf: v === 'N' ? NZ : 0 }); t += 0.004;
+    } else if (c === 'r') {
+      kf(t, { f1: L[0], f2: L[1], f3: L[2], av: 0.45, b1: 200 }); t += 0.026;
+      kf(t, { f1: L[0], f2: L[1], f3: L[2], av: 0.9 }); t += 0.032; glide(); toV();
+    } else if (c === 'y' || c === 'w') {
+      kf(t, { f1: L[0], f2: L[1], f3: L[2], av: 0.85 }); t += 0.055; toV();
+    } else {
+      kf(t, { f1: V[0], f2: V[1], f3: V[2], av: 0.04 }); t += 0.030; toV({ nz: v === 'N' ? 1 : 0 });
+    }
+    // 母音：頭を頂点に 8 割まで落とし、語尾は基音とフォルマントを同じ比率で少し上げて短く切る
+    const nzN = v === 'N' ? 1 : 0, TS = x => ({ f1: V[0] * x, f2: V[1] * x, f3: V[2] * x });
+    if (nextIsLong) {
+      t += vd * 0.62; kf(t, { ...TS(1), av: 0.97, nz: nzN });
+      t += vd * 0.30; kf(t, { ...TS(1), av: 0.90, nz: nzN });
+    } else {
+      t += vd * 0.62; kf(t, { ...TS(1.01), av: 0.92, f0m: 1.01, nz: nzN });
+      t += vd * 0.30; kf(t, { ...TS(1.04), av: 0.80 * (V_TAILUP[v] || 1), f0m: 1.04, nz: nzN });
+      t += 0.022; kf(t, { ...TS(1.06), av: 0, f0m: 1.06 });
+      t += 0.020;
+    }
+    if (v !== 'N') prevV = v;
+  }
+  return { frames: F, dur: t + 0.05 };
+}
+// 2 次の共振器
+function VRes() { this.a = this.b = this.c = this.y1 = this.y2 = 0; }
+VRes.prototype.set = function (f, bw, sr) { const r = Math.exp(-Math.PI * bw / sr), th = 2 * Math.PI * f / sr; this.c = -r * r; this.b = 2 * r * Math.cos(th); this.a = 1 - this.b - this.c; };
+VRes.prototype.run = function (x) { const y = this.a * x + this.b * this.y1 + this.c * this.y2; this.y2 = this.y1; this.y1 = y; return y; };
+// 反共振（ノッチ）。鼻音で口を閉じた場所を伝える
+function VAnti() { this.b0 = 1; this.b1 = this.b2 = this.a1 = this.a2 = this.x1 = this.x2 = this.y1 = this.y2 = 0; }
+VAnti.prototype.set = function (f, bw, sr) {
+  const w0 = 2 * Math.PI * f / sr, q = Math.max(0.5, f / Math.max(30, bw)), al = Math.sin(w0) / (2 * q), cw = Math.cos(w0), a0 = 1 + al;
+  this.b0 = 1 / a0; this.b1 = -2 * cw / a0; this.b2 = 1 / a0; this.a1 = -2 * cw / a0; this.a2 = (1 - al) / a0;
+};
+VAnti.prototype.run = function (x) { const y = this.b0 * x + this.b1 * this.x1 + this.b2 * this.x2 - this.a1 * this.y1 - this.a2 * this.y2; this.x2 = this.x1; this.x1 = x; this.y2 = this.y1; this.y1 = y; return y; };
+// キーフレームを補間しながら 1 サンプルずつ合成する（鋸波の声帯と雑音 → 声道の共振器 → 放射）
+function vRender(text, sr, pitch = 0) {
+  const P = { ...VOICE, f0: VOICE.f0 * Math.pow(2, pitch / 12) }, built = vFrames(vKanaList(text), P), F = built.frames;
+  if (!F.length) return null;
+  const n = Math.max(1, Math.ceil(built.dur * sr)), out = new Float32Array(n);
+  const r1 = new VRes(), r2 = new VRes(), r3 = new VRes(), r4 = new VRes(), rf = new VRes(), rz = new VAnti();
+  const rnA = new VRes(), rnB = new VRes(), rnC = new VRes();
+  rnA.set(275 * P.fs, 230, sr); rnB.set(1060 * P.fs, 170, sr);
+  const NLPA = 1 - Math.exp(-2 * Math.PI * Math.min(sr * 0.30, 3500) / sr);
+  const NBA = 1 - Math.exp(-2 * Math.PI * Math.min(sr * 0.26, 12000) / sr);
+  const GLPA = 1 - Math.exp(-2 * Math.PI * 700 / sr), vib = P.vib / 1000;
+  let nlp = 0, phase = 0, prevOut = 0, k = 0, glp = 0, murPh = 0;
+  let lpS = 0, lpS2 = 0, hpS = 0, hpS2 = 0, hpS3 = 0, hpL = 0, hpL2 = 0, nb1 = 0, nb2 = 0, nb3 = 0, nb4 = 0;
+  const blep = (tp, dt) => { if (tp < dt) { tp /= dt; return tp + tp - tp * tp - 1; } if (tp > 1 - dt) { tp = (tp - 1) / dt; return tp * tp + tp + tp + 1; } return 0; };
+  for (let i = 0; i < n; i++) {
+    const tt = i / sr;
+    while (k < F.length - 2 && tt >= F[k + 1].t) k++;
+    const A = F[k], B = F[k + 1] || F[k], u = Math.min(1, Math.max(0, (tt - A.t) / Math.max(1e-6, B.t - A.t)));
+    const L = key => A[key] + (B[key] - A[key]) * u;
+    const f1 = L('f1'), f2 = L('f2'), f3 = L('f3'), b1 = L('b1'), b2 = L('b2'), b3 = L('b3');
+    const av = L('av'), af = L('af'), nz = L('nz'), vbar = L('vb'), f0m = L('f0m'), nhz = L('nhz'), thru = L('thru');
+    const nsh = A.nsh, nzf = A.nzf || B.nzf, n4 = A.n4 || B.n4;
+    // 声帯：帯域制限した鋸波。出だしの跳ね上がりとビブラート
+    const PS = (1 + P.blip * Math.exp(-tt * 14)) * (1 + vib * Math.sin(2 * Math.PI * 5.6 * tt));
+    const f0 = P.f0 * f0m * PS, dt = f0 / sr;
+    phase += dt; if (phase >= 1) phase -= 1;
+    glp += ((2 * phase - 1 - blep(phase, dt)) * av * 0.55 - glp) * GLPA;
+    let src = glp;
+    // 雑音（フィルタは止めずに回す。止めると次の子音の頭で段差が出る）
+    const wnRaw = Math.random() * 2 - 1;
+    nb1 += (wnRaw - nb1) * NBA; nb2 += (nb1 - nb2) * NBA; nb3 += (nb2 - nb3) * NBA; nb4 += (nb3 - nb4) * NBA;
+    const wn = nb4 * 3.1;
+    let noise = 0;
+    if (af <= 0.0005) {
+      const hz0 = nhz || 3000, ah0 = 1 - Math.exp(-2 * Math.PI * Math.max(200, hz0) / sr), at0 = 1 - Math.exp(-2 * Math.PI * Math.min(sr * 0.30, hz0 * 1.25) / sr);
+      hpS += (wn - hpS) * ah0; const z1 = wn - hpS; hpS2 += (z1 - hpS2) * ah0; let z2 = z1 - hpS2;
+      hpS3 += (z2 - hpS3) * ah0; z2 -= hpS3; hpL += (z2 - hpL) * at0; hpL2 += (hpL - hpL2) * at0;
+      lpS += (wn - lpS) * ah0; lpS2 += (lpS - lpS2) * ah0;
+    } else {
+      if (thru > 0.001) src += wn * af * 0.16 * thru;
+      if (thru > 0.999) { }
+      else if (nsh === 2) {
+        const ah = 1 - Math.exp(-2 * Math.PI * Math.max(200, nhz) / sr);
+        hpS += (wn - hpS) * ah; const h1 = wn - hpS; hpS2 += (h1 - hpS2) * ah; let h2 = h1 - hpS2;
+        hpS3 += (h2 - hpS3) * ah; h2 -= hpS3;
+        const at = 1 - Math.exp(-2 * Math.PI * Math.min(sr * 0.30, nhz * 1.25) / sr);
+        hpL += (h2 - hpL) * at; hpL2 += (hpL - hpL2) * at; noise = hpL2 * af * 4.2 * (1 - thru);
+      } else if (nsh === 3) {
+        const al = 1 - Math.exp(-2 * Math.PI * Math.max(200, nhz) / sr);
+        lpS += (wn - lpS) * al; lpS2 += (lpS - lpS2) * al; noise = lpS2 * af * 1.9 * (1 - thru);
+      } else {
+        rf.set(Math.max(180, nhz), Math.max(150, nhz / 2.6), sr);
+        noise = rf.run(wn) * af * 0.26 * (1 - thru);
+      }
+    }
+    // 声道：口の共振器 4 段と、並列の鼻腔
+    r1.set(Math.max(120, f1 * PS), b1, sr); r2.set(Math.max(200, f2 * PS), b2, sr); r3.set(Math.max(400, f3 * PS), b3, sr);
+    r4.set(3600 * P.fs * PS, 250, sr);
+    const yOral = r4.run(r3.run(r2.run(r1.run(src))));
+    let nsig = rnB.run(rnA.run(src));
+    rnC.set((n4 > 0.5 ? 2400 : 1850) * P.fs, n4 > 0.5 ? 150 : 420, sr);
+    nsig += rnC.run(src) * (n4 > 0.5 ? 0.13 * n4 : 0.035);
+    if (nzf > 200) { rz.set(nzf, 420, sr); nsig = rz.run(nsig); } else rz.run(nsig);
+    nlp += (nsig - nlp) * NLPA;
+    const nzAmt = Math.min(0.70, Math.max(0, nz));
+    const y = nzAmt > 0.001 ? yOral * (1 - nzAmt) + nlp * 2.7 * nzAmt : yOral;
+    const rad = y - 0.97 * prevOut; prevOut = y;   // 放射（+6dB/oct）
+    let mur = 0;
+    if (vbar > 0.001) {   // 有声破裂の閉鎖中の低い唸り
+      murPh += f0 / sr; if (murPh >= 1) murPh -= 1;
+      mur = (Math.exp(-murPh * 7.5) * 2.2 - 0.42 + 0.10 * Math.sin(4 * Math.PI * murPh)) * vbar * 0.055;
+    }
+    out[i] = rad + noise + mur;
+  }
+  let pk = 0;
+  for (let j = 0; j < n; j++) pk = Math.max(pk, Math.abs(out[j]));
+  const g = pk > 1e-6 ? 0.50 / pk : 0;
+  for (let m = 0; m < n; m++) out[m] *= g * Math.min(1, m / 300, (n - m) / 600);
+  return out;
+}
+// 声を作って覚えておく（AudioBuffer は作り直した AudioContext でも使える）
+const voiceCache = new Map();
+function voiceBuffer(text, pitch = 0) {
+  if (!actx) return null;
+  const key = text + '@' + pitch + '@' + actx.sampleRate;
+  if (!voiceCache.has(key)) {
+    const s = vRender(text, actx.sampleRate, pitch);
+    let b = null;
+    if (s) { b = actx.createBuffer(1, s.length, actx.sampleRate); b.getChannelData(0).set(s); }
+    voiceCache.set(key, b);
+  }
+  return voiceCache.get(key);
+}
+// しゃべる。at 秒後に（効果音と重ならないように少し遅らせる）。pitch は半音単位でさらに上げる
+function say(text, at = 0, pitch = 0, vol = VOICE_VOL) {
+  if (!audioOK()) return;
+  const b = voiceBuffer(text, pitch);
+  if (!b) return;
+  const src = actx.createBufferSource(), g = actx.createGain();
+  src.buffer = b; g.gain.value = vol;
+  src.connect(g).connect(master); src.start(actx.currentTime + at);
+}
+// 点数の読み：20 →「にじゅっぽいんと」、11 →「じゅういっぽいんと」
+function pointsWord(n) {
+  const D = ['', 'いち', 'に', 'さん', 'よん', 'ご', 'ろく', 'なな', 'はち', 'きゅう'];
+  const P = { 1: 'いっ', 6: 'ろっ', 8: 'はっ' };   // ぽいんと の前で詰まる
+  n = Math.max(0, Math.min(99, Math.round(n)));
+  const t = Math.floor(n / 10), o = n % 10, tens = t ? (t > 1 ? D[t] : '') + 'じゅう' : '';
+  if (!n) return 'ぜろぽいんと';
+  if (!o) return tens.replace(/う$/, 'っ') + 'ぽいんと';
+  return tens + (P[o] || D[o]) + 'ぽいんと';
+}
+const clearWords = pts => 'くりあー！ ' + pointsWord(pts);   // クリアの画面の「CLEAR!」と「+点数」を読む
+// タイトルの「いざなぎ（一拍）いざなみ」は音の高さで決める：「いざなぎ」はラ（A4 440Hz）、「いざなみ」は 2 音上のド（C5）
+const hzPitch = hz => 12 * Math.log2(hz / VOICE.f0);   // その高さにするには、ふだんの声から何半音か
+const TITLE_HAMA_PITCH = hzPitch(440), TITLE_WAO_PITCH = hzPitch(523.25);
+const CLEAR_PITCH = 2;   // クリアはうれしい声なので、ふだんより 2 半音高く（＝ child そのまま。4 では高すぎた）
+// 決まった言葉は、手があいているときに先に作っておく（クリアの瞬間に画面が止まらないように）
+const VOICE_LINES = [['いざなぎ', TITLE_HAMA_PITCH], ['いざなみ', TITLE_WAO_PITCH], ...Array.from({ length: 11 }, (_, i) => [clearWords(20 - i), CLEAR_PITCH])];
+function voiceWarm() {
+  const idle = window.requestIdleCallback || (f => setTimeout(f, 200));
+  let i = 0;
+  const step = () => { if (!actx || i >= VOICE_LINES.length) return; voiceBuffer(...VOICE_LINES[i++]); idle(step); };
+  idle(step);
+}
+
+// ---- 操作 ----
+const QUARTER = Math.PI / 2;
+
+// a0 から a1 へ回す。m があれば回し終わったら確定、なければ元に戻るだけ
+function animate(bi, px, py, a0, a1, m) {
+  anim = { bi, px, py, a0, a1, m, t0: performance.now(), dur: Math.max(80, 260 * Math.abs(a1 - a0) / QUARTER * 0.6 + 60) };
+  const loop = () => {
+    draw();
+    if (performance.now() - anim.t0 < anim.dur) { requestAnimationFrame(loop); return; }
+    anim = null;
+    if (!m) { draw(); return; }
+    history.push(state); state = applyMove(state, m); moves++;
+    playPata(true);
+    updateInfo(); draw(); setCamera(true);
+    if (picKey(state) === picKey(target)) {
+      cleared = true;
+      recordClear(LEVELS[level].name, moves);
+      setTimeout(() => {
+        showClear(LEVELS[level].name, moves);
+      }, 300);
+    }
+  };
+  requestAnimationFrame(loop);
+}
+
+function pointerCell(e) {
+  const r = cv.getBoundingClientRect(), dpr = cv.width / r.width;
+  return { fx: ((e.clientX - r.left) * dpr - ox) / cs, fy: ((e.clientY - r.top) * dpr - oy) / cs };
+}
+
+// その手で、1マス目に動く先（ブロックから見た向き）
+function firstStep(bi, m) {
+  const b = state[bi];
+  const i = AROUND.findIndex(([dx, dy]) => b.x === m.px + dx && b.y === m.py + dy);
+  const [dx, dy] = AROUND[(i + m.dir + 4) % 4];
+  return [m.px + dx - b.x, m.py + dy - b.y];
+}
+
+// （以前の方式。いまは使っていない。dragMoveByArea を dragMove の代わりに呼べば戻せる）
+// ドラッグ：指の今の位置（押した所から見た向き）で手を選び、元のマスを出てからの距離で傾ける。
+//   押した所から見て 45° ずつの 8 つに分ける。分かれ目は上下左右と斜め。
+//   近いほうの上下左右 ＝ 1マス目に動く先、斜めに寄った側は「回り終わったとき、ブロックの辺が接する線」のある側
+//   （下に回すとき、斜め左なら時計回り・斜め右なら反時計回り）。その手が打てなければ回らない。
+//   ただし打てる手が 2 つ以下なら厳しくせず、手の向き（その区切りの真ん中）に近いほうで決める
+//   （2 つなら 360° を半分ずつ、1 つならその向きを中心とする 180°）。
+//   元のマスの中に指があるあいだは傾かない（戻せばキャンセル）。指を戻しても、今の位置で決まるので向きは裏返らない。
+//   分かれ目の近く（DRAG_HYST）では今の手のままにして、細かい揺れで手が入れ替わらないようにする。
+//   離したとき DRAG_COMMIT（90° に対する割合）以上傾いていれば最後まで回し、足りなければ戻す
+const DRAG_FULL = 0.5;     // 元のマスを出てから、この長さ（マス）で 90°
+const DRAG_COMMIT = 0.35;  // 離したとき、この割合以上なら回す
+const DRAG_MIN = 0.15;     // 押した所からこれだけ離れるまでは、向きを決めない
+const DRAG_HYST = 6 * Math.PI / 180;   // 分かれ目から 6° までは今の手のまま
+const OCT = Math.PI / 4;
+const angDiff = (a, b) => Math.abs(((a - b) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI);
+// 8 つのうち k 番目（右から時計回り、k*45°〜(k+1)*45°）の手
+function sectorMove(g, k) {
+  const ax = (k % 2 ? k + 1 : k) % 8 * OCT;              // 近いほうの上下左右
+  const fx1 = Math.round(Math.cos(ax)), fy1 = Math.round(Math.sin(ax));
+  const mid = (k + 0.5) * OCT, want = (Math.cos(mid) * -fy1 + Math.sin(mid) * fx1) >= 0 ? 1 : -1;
+  return g.moves.find(m => { const [sx, sy] = firstStep(g.bi, m); return sx === fx1 && sy === fy1 && m.dir === want; }) || null;
+}
+// 指の向き ang で選ぶ手
+function pickMove(g, ang) {
+  if (g.moves.length >= 3) {
+    let k = Math.floor(ang / OCT) % 8;
+    // 今の区切りからはみ出した角度が小さければ、今の手のまま
+    if (g.k !== null && k !== g.k && Math.min(angDiff(ang, g.k * OCT), angDiff(ang, (g.k + 1) * OCT)) < DRAG_HYST) k = g.k;
+    g.k = k;
+    return sectorMove(g, k);
+  }
+  // 2 つ以下：手の向きに近いほう。1 つなら、その向きから 90° 以内だけ
+  if (!g.mids) { g.mids = []; for (let k = 0; k < 8; k++) { const m = sectorMove(g, k); if (m) g.mids.push({ m, mid: (k + 0.5) * OCT }); } }
+  let best = null, bd = Infinity;
+  for (const c of g.mids) { const d = angDiff(ang, c.mid) - (c.m === g.m ? DRAG_HYST : 0); if (d < bd) { bd = d; best = c; } }
+  if (!best || (g.mids.length === 1 && bd > Math.PI / 2)) return null;
+  return best.m;
+}
+function dragMoveByArea(fx, fy) {
+  const g = flick, b = state[g.bi];
+  const dx = fx - g.sx, dy = fy - g.sy;
+  if (Math.hypot(dx, dy) >= DRAG_MIN) {
+    const old = g.m;
+    g.m = pickMove(g, (Math.atan2(dy, dx) + 2 * Math.PI) % (2 * Math.PI));
+    if (g.m && g.m !== old && g.p > 0) playPata(false);
+  }
+  // 元のマスの外に出た距離
+  const out = Math.hypot(Math.max(0, b.x - fx, fx - (b.x + 1)), Math.max(0, b.y - fy, fy - (b.y + 1)));
+  const p = g.m ? Math.min(1, out / DRAG_FULL) : 0;
+  if (p > 0 && !(g.p > 0)) playPata(false);
+  g.p = p;
+  draw();
+}
+// ドラッグ（いまの方式）：押した所にいちばん近い「回せる角」を軸にし、指がその角のまわりを回った角度だけブロックを回す。
+//   時計回りに回せば時計回り、反対なら反対回り（その向きに回せなければ回らない）。
+//   90° を越えてさらに回すと、続けて 180° まで回せる（その先へも回せるときだけ）。180° も 1 手。
+//   指を元の角度に戻せば 0°（離せばキャンセル）。軸の近く（PIVOT_NEAR）では角度が乱れるので動かさない
+const PIVOT_NEAR = 0.22;              // 軸からこれより近いと角度をはからない（マス）
+const PIVOT_DEAD = 4 * Math.PI / 180; // これより小さい角度は 0 とみなす
+function pickPivot(bi, fx, fy) {
+  let best = null, bd = Infinity;
+  for (const [px, py] of corners(state[bi])) {
+    const ms = movesAt(state, bi, px, py);
+    if (!ms.length) continue;
+    const d = Math.hypot(fx - px, fy - py);
+    if (d < bd) { bd = d; best = { px, py, ms }; }
+  }
+  return best;
+}
+function dragMove(fx, fy) {
+  const g = flick, rx = fx - g.pv.px, ry = fy - g.pv.py;
+  if (Math.hypot(rx, ry) < PIVOT_NEAR) return;
+  const a = Math.atan2(ry, rx);
+  if (g.a0 === null) { g.a0 = a; g.la = a; g.th = 0; }   // 軸の近くを押したときは、離れた所から数える
+  // 回った角度を足していく（-180°〜180° で折り返さないので、180° まで回せる）
+  g.th += ((a - g.la + 3 * Math.PI) % (2 * Math.PI)) - Math.PI; g.la = a;
+  const th = g.th, old = g.m, oldP = g.p;
+  g.m = Math.abs(th) < PIVOT_DEAD ? null : g.pv.ms.find(m => m.dir === (th > 0 ? 1 : -1)) || null;
+  if (g.m !== old) g.m2 = g.m ? halfTurnOf(state, g.m) : null;   // 続けて 180° まで回せるか
+  const p = g.m ? Math.min(g.m2 ? 2 : 1, Math.abs(th) / QUARTER) : 0;
+  if (g.m && g.m !== old && p > 0) playPata(false);
+  if (g.m2 && (oldP < 1) !== (p < 1) && g.m === old) playPata(false);   // 90° の所を越えたとき
+  g.p = p;
+  draw();
+}
+function dragEnd() {
+  const g = flick;
+  g.done = true;
+  if (!g.m) { draw(); return; }
+  hover = null;
+  const a = g.m.dir * QUARTER * g.p;
+  if (g.m2 && g.p >= 1 + DRAG_COMMIT) animate(g.bi, g.m.px, g.m.py, a, g.m.dir * QUARTER * 2, g.m2);   // 180°
+  else if (g.p >= DRAG_COMMIT) animate(g.bi, g.m.px, g.m.py, a, g.m.dir * QUARTER, g.m);
+  else if (g.p > 0) animate(g.bi, g.m.px, g.m.py, a, 0, null);
+  else draw();
+}
+
+function allMoves(bi) {
+  const res = [];
+  for (const [px, py] of corners(state[bi])) res.push(...movesAt(state, bi, px, py));
+  return res;
+}
+
+let flick = null, hover = null;
+
+cv.addEventListener('pointerdown', e => {
+  initAudio();
+  if (anim || cleared || flick) return;
+  const { fx, fy } = pointerCell(e);
+  const bi = state.findIndex(b => b.x === Math.floor(fx) && b.y === Math.floor(fy));
+  if (bi < 0) return;
+  // 押した所にいちばん近い回せる角が軸
+  const ms = allMoves(bi);
+  if (!ms.length) return;
+  const pv = pickPivot(bi, fx, fy);
+  const a0 = Math.hypot(fx - pv.px, fy - pv.py) >= PIVOT_NEAR ? Math.atan2(fy - pv.py, fx - pv.px) : null;
+  flick = { bi, moves: ms, sx: fx, sy: fy, k: null, m: null, m2: null, p: 0, done: false, id: e.pointerId, pv, a0, la: a0, th: 0 };
+  try { cv.setPointerCapture(e.pointerId); } catch (err) { }
+  draw();
+});
+
+cv.addEventListener('pointermove', e => {
+  const { fx, fy } = pointerCell(e);
+  if (flick) {
+    if (e.pointerId === flick.id && !flick.done) dragMove(fx, fy);
+    return;
+  }
+  if (anim || e.pointerType !== 'mouse') return;
+  const bi = state.findIndex(b => b.x === Math.floor(fx) && b.y === Math.floor(fy));
+  const h = bi >= 0 && allMoves(bi).length ? { bi } : null;   // 回せるブロックだけ枠を出す
+  cv.style.cursor = h ? 'grab' : 'default';
+  if ((h && h.bi) !== (hover && hover.bi)) { hover = h; draw(); }
+});
+
+cv.addEventListener('pointerup', e => {
+  if (!flick || e.pointerId !== flick.id) return;
+  if (!flick.done) { const { fx, fy } = pointerCell(e); dragMove(fx, fy); dragEnd(); }
+  flick = null; if (!anim) draw();
+});
+cv.addEventListener('pointercancel', e => {
+  if (!flick || e.pointerId !== flick.id) return;
+  const g = flick; flick = null;
+  if (g.m && g.p > 0) animate(g.bi, g.m.px, g.m.py, g.m.dir * QUARTER * g.p, 0, null); else draw();
+});
+cv.addEventListener('pointerleave', () => { if (hover && !flick) { hover = null; draw(); } });
+
+document.getElementById('undo').onclick = () => {
+  if (anim || flick || !history.length) return;
+  state = history.pop(); moves--; sel = null; updateInfo(); draw(); setCamera(true);
+};
+document.getElementById('next').onclick = () => {   // クリアしたら、字を選ぶ画面に戻る
+  document.getElementById('clear').classList.remove('show'); showSelect();
+  trophyTip();
+};
+// オンラインの機能を足してから最初にクリアしたとき、1回だけ「フレンズ」のことを知らせる（前は左上のトロフィーだった）
+const TROPHY_TIP_KEY = 'izanagi.trophyTip';
+function trophyTip() {
+  if (!PLAYERS_API) return;
+  try { if (localStorage.getItem(TROPHY_TIP_KEY)) return; localStorage.setItem(TROPHY_TIP_KEY, '1'); } catch (e) { return; }
+  askConfirm(IS_JA ? 'フレンズから\n他の人の結果を見る事ができます' : 'Tap Friends\nto see other players’ results',
+    () => { }, { okOnly: true, returnFocus: playersBtn });
+}
+// ゲームの見た目の確認ダイアログ。Yes なら onYes を呼ぶ。No・Esc・外側を押すと閉じるだけ。最初は No にフォーカス
+function askConfirm(msg, onYes, opts = {}) {
+  const box = document.getElementById('confirm');
+  document.getElementById('confirmMsg').textContent = msg;
+  if (opts.cls) box.classList.add(opts.cls);
+  // okOnly：お知らせだけ（No を隠し、Yes を OK にする）
+  const noBtn = document.getElementById('confirmNo'), yesBtn = document.getElementById('confirmYes');
+  noBtn.style.display = opts.okOnly ? 'none' : ''; yesBtn.textContent = opts.okOnly ? 'OK' : 'Yes';
+  const close = yes => {
+    box.classList.remove('show');
+    if (opts.cls) box.classList.remove(opts.cls);
+    document.removeEventListener('keydown', onKey);
+    if (opts.okOnly) { if (opts.returnFocus) opts.returnFocus.focus(); return; }
+    if (yes) onYes();
+    else if (opts.onNo) opts.onNo();
+    else if (opts.returnFocus) opts.returnFocus.focus();
+  };
+  const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); close(false); } };
+  document.getElementById('confirmNo').onclick = () => close(false);
+  document.getElementById('confirmYes').onclick = () => close(true);
+  box.onclick = e => { if (e.target === box) close(false); };
+  document.addEventListener('keydown', onKey);
+  box.classList.add('show');
+  (opts.okOnly ? yesBtn : noBtn).focus();
+}
+// ---- ゲーム中の Menu：Return to Game / Reset / Manual / Return to Top ----
+const menuBtn = document.getElementById('menu');
+const gameMenu = document.getElementById('gameMenu'), manualBox = document.getElementById('manual');
+function openMenu() {
+  gameMenu.classList.add('show');
+  document.addEventListener('keydown', menuKey);
+  document.getElementById('mReturn').focus();
+}
+function closeMenu(focusBack = true) {
+  gameMenu.classList.remove('show');
+  document.removeEventListener('keydown', menuKey);
+  if (focusBack) menuBtn.focus();
+}
+function menuKey(e) { if (e.key === 'Escape') { e.preventDefault(); closeMenu(); } }
+menuBtn.onclick = () => { if (!anim && !flick) openMenu(); };
+gameMenu.onclick = e => { if (e.target === gameMenu) closeMenu(); };
+document.getElementById('mReturn').onclick = () => closeMenu();
+document.getElementById('mReset').onclick = () => { closeMenu(); resetPuzzle(); };
+document.getElementById('mTop').onclick = () => {
+  closeMenu(false);
+  askConfirm('この県をやめて、\n県を選ぶ画面にもどりますか？', showSelect, { returnFocus: menuBtn });
+};
+// Manual はゲーム中のメニューか、スタート画面の一番下のボタンから開く。閉じると開いた所に戻る
+let manualFrom = 'menu';
+function openManual(from) {
+  manualFrom = from;
+  manualBox.classList.add('show');
+  document.addEventListener('keydown', manualKey);
+  document.getElementById('manualClose').focus();
+}
+function closeManual() {
+  manualBox.classList.remove('show');
+  document.removeEventListener('keydown', manualKey);
+  if (manualFrom === 'menu') { openMenu(); document.getElementById('mManual').focus(); }
+  else document.getElementById('selManual').focus();
+}
+function manualKey(e) { if (e.key === 'Escape') { e.preventDefault(); closeManual(); } }
+document.getElementById('mManual').onclick = () => { closeMenu(false); openManual('menu'); };
+document.getElementById('selManual').onclick = () => viewing ? leaveView() : openManual('select');   // ほかの人の画面では Back
+document.getElementById('manualClose').onclick = closeManual;
+manualBox.onclick = e => { if (e.target === manualBox) closeManual(); };
+window.addEventListener('resize', resize);
+
+// ---- 進み具合：クリアした字と、そのときの手数（いちばん少ない手数を残す） ----
+// 字は1字ずつ選んで遊び、クリアしたらおしまい（選ぶ画面に戻る）
+const SAVE_KEY = 'izanagi.best';
+let bestMoves;
+try { bestMoves = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; } catch (e) { bestMoves = {}; }
+// 点数：1字 20 点が基本。想定の手数（OPTIMAL）を 1 手超えるごとに 1 点引き（最低 10 点）、
+// 少なく解けたら 1 手につき 1 点足す（上限なし）。クリアしていない字は 0 点。いちばん少ない手数で数える
+function charScore(ch, n) { return Math.max(10, 20 + OPTIMAL[ch] - n); }
+// 最善点：クリアした字をどれも目標の手数で解いたときの点数（1 字 20 点）
+// 行パーフェクト：五十音表の 1 行（あ行〜わ行の 10 行）の字を全部、目標の手数以下で解くと 1 行 10 点を足す（1000 点を超えてよい）
+const ROW_BONUS = 10;
+const rowChars = row => row.prefs;
+function rowBonus(m = shownMoves()) { return REGIONS.filter(row => rowChars(row).every(ch => isBest(ch, m))).length * ROW_BONUS; }
+// 最善点は、クリアした字をどれも目標の手数で解き、全部クリアした行は行パーフェクトにしたときの点数
+function bestScore(m = shownMoves()) {
+  return Object.keys(m).filter(ch => ch in OPTIMAL).length * 20
+    + REGIONS.filter(row => rowChars(row).every(ch => ch in m)).length * ROW_BONUS;
+}
+function totalScore(m = shownMoves()) { let t = rowBonus(m); for (const ch in m) if (ch in OPTIMAL) t += charScore(ch, m[ch]); return t; }
+function recordClear(ch, n) {
+  if (!(bestMoves[ch] <= n)) { bestMoves[ch] = n; netDirty(true); }   // 記録が良くなったら、オンラインにも送る
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(bestMoves)); } catch (e) { }
+  sendMoves();
+}
+// ほかの人の画面を見ているときは、その人の記録（viewing）。ふだんは自分の記録
+let viewing = null;
+const shownMoves = () => viewing ? viewing.moves : bestMoves;
+
+// ---- ステージ選択 ----
+// クリアした字の色：虹色 55%・文字の黒 45% を混ぜる（目標以下の手数なら 85%）。左上 (0,0) を 1 色目に、斜めに 1 段ずつ次の色
+// （6×6 なので右下まで 11 段。7 色をくり返す）
+const RAINBOW = ['#e60012', '#f39800', '#fff100', '#009944', '#0068b7', '#1d2088', '#920783'];
+function mix(a, b, t) {
+  const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const A = p(a), B = p(b);
+  return 'rgb(' + A.map((v, i) => Math.round(v * (1 - t) + B[i] * t)).join(',') + ')';
+}
+// 字のドット絵（6×6）を小さな canvas に描く。done ならクリアした色
+// ---- 選ぶ画面のタイトル ----
+// 5 字クリアするごとに、左から 1 文字ずつ虹色。ひらがなと同じく 1 ドットずつ塗る
+// （その文字の左上から (x+y) で斜めに 7 色、虹色85%・黒15%）。Yodaka の字をドットに読み取って canvas に描く
+// 少しだけ太字（拡大したあとで、各ドットを右へ 1〜2px 太らせる）。1 ドットは 6px（48px の Yodaka と同じ）から、幅が足りれば 9px（1.5 倍）まで。
+// ただし表（五十音）が小さくなるなら大きくしない（fitSelect）
+const TITLE = 'イザナギイザナミ', TITLE_DOT_MIN = 4, TITLE_DOT_MAX = 9;
+let titleLit = 0, titleDotNow = TITLE_DOT_MIN;
+let titleBits = null;
+// タイトルの字：は・ま・や・ら は五十音表と同じ 6×6 ドット（KANA）、ワ・ォ・！ はユーザーの絵（_work/art/wao.png を 6 ドットずつ切り分け）
+const TITLE_EXTRA = {   // タイトルの字（6 ドットの高さ。濁点のある字は 8 ドット幅）
+  'イ': ['....#.', '...#..', '..##..', '.#.#..', '#..#..', '...#..'],
+  'ザ': ['.#.#.#.#', '####.#.#', '.#.#....', '...#....', '..#.....', '##......'],
+  'ナ': ['...#..', '######', '...#..', '...#..', '..#...', '##....'],
+  'ギ': ['..#..#.#', '####.#.#', '..#.....', '#####...', '..#.....', '..#.....'],
+  'ミ': ['.##...', '...##.', '.##...', '...##.', '##....', '..###.'],
+};
+// 1 字 6×6 ドット、字の間は 1 ドット。返すのは「ドットの位置と何文字目か」（renderTitle が 1 文字ずつ虹色にする）
+function titleBitmap() {
+  const glyphs = [...TITLE].map(ch => TITLE_EXTRA[ch] || KANA[ch].map(row => [...row].map(v => PIX[v] ? '#' : '.').join('')));
+  const bits = [], left = [];
+  let x0 = 0;
+  glyphs.forEach((rows, i) => {
+    left.push(x0);
+    rows.forEach((row, dy) => [...row].forEach((v, dx) => { if (v === '#') bits.push({ dx: x0 + dx, dy, i }); }));
+    x0 += rows[0].length + 1;
+  });
+  bits.sort((a, b) => a.dx - b.dx);   // 左から描く（太らせた分は、右どなりのドットで上書きされる）
+  return { w: x0 - 1, h: 6, bits, left };
+}
+// タイトルと表の大きさを決める：タイトルは幅に入る大きさから順に試し、表の字が 6px のときより小さくならない最大のもの
+// 下の段のボタン（スコア・フレンズ・ヘルプ）はふだん同じ幅（160px か、画面に入る幅）。ふだんは横に並べ、幅が足りないときだけ縦に積む
+function layoutFoot() {
+  const foot = document.getElementById('selFoot'), sel = document.getElementById('select');
+  const bs = [...foot.children].filter(b => !b.hidden && getComputedStyle(b).display !== 'none');
+  bs.forEach(b => b.style.width = 'auto'); foot.classList.remove('stack', 'small');
+  const cs = getComputedStyle(sel), avail = sel.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  const gap = 12 * (bs.length - 1);
+  const need = b => Math.ceil(b.getBoundingClientRect().width) + 12;   // 字が入る最小の幅（左右 6px ずつ）
+  const base = Math.min(160, (avail - gap) / bs.length);               // ふだんの幅：どれも同じ
+  // 字が入らないボタンは広げ、そのぶんほかを字が入る幅まで狭める。
+  // それでも横に並ばなければ字を 16px に、それでもだめなときだけ縦に積む（縦に積むと表が小さくなるため）
+  const row = () => {
+    const ns = bs.map(need);
+    if (ns.reduce((a, v) => a + v, 0) + gap > avail) return false;
+    // 字が入らないボタンは字の幅に。残りのボタンは、残った幅を同じに分ける（ふだんの幅まで）
+    const wide = ns.map(v => v > base), wideW = ns.reduce((a, v, i) => a + (wide[i] ? v : 0), 0), nRest = wide.filter(w => !w).length;
+    const rest = nRest ? Math.min(base, (avail - gap - wideW) / nRest) : 0;
+    const ws = ns.map((v, i) => wide[i] ? v : Math.max(v, rest));
+    bs.forEach((b, i) => b.style.width = ws[i] + 'px');
+    return true;
+  };
+  if (row()) return;
+  foot.classList.add('small');
+  if (row()) return;
+  foot.classList.remove('small'); foot.classList.add('stack');
+  const w = Math.min(Math.max(160, ...bs.map(need)), avail) + 'px';
+  bs.forEach(b => b.style.width = w);
+}
+// Yodaka が後から届くと字の幅が変わるので、届いたら並べ直す
+document.fonts.load('24px Yodaka').then(() => { if (document.getElementById('select').classList.contains('show')) fitSelect(); });
+function fitSelect() {
+  const sel = document.getElementById('select');
+  // 右上のボタンをタイトルの右に並べられるか：タイトル（1 ドット 6px）とボタンの絵が横に入るなら並べる。入らないほど狭ければタイトルを下げる
+  const w = titleBits ? titleBits.w : (titleBits = titleBitmap()).w, apps = !sel.classList.contains('viewing');
+  const titleMax = apps ? innerWidth - 8 - APPS_ROOM - 2 : innerWidth;   // 並べたときにタイトルに使える幅（2 は太字の分）
+  sel.classList.toggle('appsDown', apps && titleMax < w * TITLE_DOT_MIN);
+  layoutFoot();
+  const grid = document.getElementById('rowGrid'), glyph = () => grid.style.getPropertyValue('--glyph');
+  titleDotNow = TITLE_DOT_MIN; renderTitle(); sizeSelect();
+  const base = glyph();
+  let done = false;
+  // 大きくするのは、ボタンと並べてもタイトルが画面の真ん中に置ける大きさまで（ユーザー指定：タイトルはなるべく真ん中）
+  const centerMax = apps ? innerWidth - 2 * APPS_ROOM - 2 : innerWidth;
+  for (let d = Math.min(TITLE_DOT_MAX, Math.floor((innerWidth - 40) / w), Math.floor(titleMax / w), Math.floor(centerMax / w)); d > TITLE_DOT_MIN; d--) {
+    titleDotNow = d; renderTitle(); sizeSelect();
+    if (glyph() === base) { done = true; break; }
+  }
+  if (!done) { titleDotNow = TITLE_DOT_MIN; renderTitle(); sizeSelect(); }
+  placeApps();
+}
+// 右上のボタン（アプリ一覧）：絵は 29px で、44px の押せる広さの右上。タイトルと重なるなら、タイトルを左へずらし、
+// ボタンの絵をタイトルの右に、タイトルと上下の真ん中をそろえて置く（スマホ）。重ならなければ今までどおり右上
+const APPS_PIC = 29, APPS_GAP = 6, APPS_EDGE = 4, APPS_ROOM = APPS_PIC + APPS_GAP + APPS_EDGE;   // 絵の幅・タイトルとのすき間・画面の右端からの余白（並べるとき。タイトルをなるべく真ん中に置くため小さめ）
+function placeApps() {
+  const sel = document.getElementById('select'), t = document.getElementById('selTitle'), btn = document.getElementById('appsBtn');
+  t.style.transform = ''; btn.style.top = ''; btn.style.right = '';
+  if (sel.classList.contains('viewing') || sel.classList.contains('appsDown')) return;
+  const c = t.firstElementChild || t, tr = c.getBoundingClientRect(), br0 = btn.getBoundingClientRect();
+  if (tr.right + 10 <= br0.right - APPS_PIC || tr.top >= br0.top + APPS_PIC) return;   // 今までの右上の位置で重ならない
+  // 並べる：ボタンを画面の右端に寄せ、タイトルは真ん中のまま。それでも重なる分だけ左へずらす
+  btn.style.right = `max(${APPS_EDGE}px, env(safe-area-inset-right))`;
+  const br = btn.getBoundingClientRect(), picLeft = br.right - APPS_PIC;
+  const shift = Math.max(0, Math.min(tr.right + APPS_GAP - picLeft, tr.left - 4));
+  t.style.transform = `translateX(${-shift}px)`;
+  // 絵の上下をタイトルの真ん中に（#select の中での位置。#select がスクロールしていても同じ）
+  btn.style.top = (tr.top - sel.getBoundingClientRect().top + sel.scrollTop + (tr.height - APPS_PIC) / 2) + 'px';
+}
+function renderTitle(lit = titleLit) {
+  titleLit = lit;
+  const title = document.getElementById('selTitle');
+  const draw = () => {
+    if (!titleBits) titleBits = titleBitmap();
+    if (!titleBits) { title.textContent = TITLE; return; }
+    const { w, h, bits, left } = titleBits, c = document.createElement('canvas');
+    const dot = titleDotNow, bold = dot >= 8 ? 2 : 1, dpr = window.devicePixelRatio || 1;
+    const cw = w * dot + bold, ch = h * dot;
+    c.width = Math.round(cw * dpr); c.height = Math.round(ch * dpr); c.style.width = cw + 'px'; c.style.height = ch + 'px'; c.style.display = 'block';
+    const g = c.getContext('2d'); g.scale(dpr, dpr);
+    for (const { dx, dy, i } of bits) {
+      g.fillStyle = i < lit ? mix(KANA_PAL.fill[1], RAINBOW[(dx - left[i] + dy) % RAINBOW.length], RAINBOW_MIX_BEST) : SEL_INK;
+      g.fillRect(dx * dot, dy * dot, dot + bold, dot);
+    }
+    title.innerHTML = ''; title.appendChild(c);
+  };
+  draw();   // 字はドットの表から作るので、フォントを待たない
+}
+
+// ---- クリアの画面 ----
+function showClear(ch, n) {
+  const title = document.getElementById('clearTitle');
+  title.innerHTML = '';
+  [...'CLEAR!'].forEach((c, i) => {
+    const sp = document.createElement('span'); sp.textContent = c; sp.setAttribute('aria-hidden', 'true');
+    sp.style.color = RAINBOW[i % RAINBOW.length];
+    sp.style.animationDelay = `${i * 0.07}s, ${0.6 + i * 0.1}s`;
+    title.appendChild(sp);
+  });
+  const kana = document.getElementById('clearKana');
+  kana.innerHTML = ''; kana.appendChild(kanaCanvas(ch, true, n <= OPTIMAL[ch]));
+  document.getElementById('clearName').textContent = PREF_FULL[ch];
+  document.getElementById('clearInfo').textContent = `${n} moves`;
+  document.getElementById('clearScore').textContent = `+${charScore(ch, n)}`;
+  const box = document.getElementById('clear');
+  // アニメーションを最初からやり直す
+  box.classList.remove('show'); void box.offsetWidth; box.classList.add('show');
+  fitClear();
+  playFanfare();
+  say(clearWords(charScore(ch, n)), 0.15, CLEAR_PITCH);
+  startConfetti();
+  document.getElementById('next').focus();
+}
+// クリアの画面を、画面に収まるいちばん大きい倍率にする（横 9 割・縦 8 割まで、3 倍まで）。
+// Yodaka の字（64/24/48px）のドットが整数の px になるよう、倍率は 1/3 刻み
+function fitClear() {
+  const card = document.getElementById('clearCard');
+  card.style.zoom = 1;
+  const fit = Math.min(innerWidth * .9 / card.offsetWidth, innerHeight * .8 / card.offsetHeight);
+  card.style.zoom = Math.max(1, Math.min(3, Math.floor(fit * 3 + 1e-6) / 3));
+}
+window.addEventListener('resize', () => { if (document.getElementById('clear').classList.contains('show')) fitClear(); });
+// 紙吹雪：はじめに真ん中からはじけ、そのあと上から降り続ける（画面を閉じるまで）
+let confettiId = 0;
+function startConfetti() {
+  const c = document.getElementById('confetti'), dpr = window.devicePixelRatio || 1;
+  const W = c.width = Math.round(innerWidth * dpr), H = c.height = Math.round(innerHeight * dpr);
+  const g = c.getContext('2d'), id = ++confettiId, ps = [];
+  // PC（ダイアログを大きくするのと同じ広い画面）は紙を 1.5 倍、スマホなどは 1.6 倍で枚数は半分
+  const pc = matchMedia('(min-width: 900px) and (min-height: 700px)').matches;
+  const SZ = pc ? 1.5 : 1.6, NUM = pc ? 1 : .5;
+  // 落ちる速さの上限（tv）・空気の抵抗（dr）・ひらひらの揺れ（sw）を1枚ずつ変える。同じだと、はじけた紙が同じ速さで落ちて横一列にそろう
+  const add = (x, y, vx, vy) => ps.push({ x, y, vx, vy, a: Math.random() * 6.3, va: (Math.random() - .5) * .3,
+    s: (6 + Math.random() * 8) * SZ * dpr, col: RAINBOW[Math.floor(Math.random() * RAINBOW.length)],
+    tv: (0.9 + Math.random() * 1.8) * dpr, dr: .955 + Math.random() * .035, sw: (.3 + Math.random() * .9) * dpr, ph: Math.random() * 6.3 });
+  // 落ちる速さはゆっくり（重さ .12、落ちる速さの上限 0.9〜2.7）
+  for (let i = 0; i < 160 * NUM; i++) {   // 真ん中からはじける
+    const a = Math.random() * Math.PI * 2, v = (6 + Math.random() * 14) * dpr;
+    add(W / 2, H * .4, Math.cos(a) * v, Math.sin(a) * v - 6 * dpr);
+  }
+  let last = performance.now();
+  const loop = now => {
+    if (id !== confettiId || !document.getElementById('clear').classList.contains('show')) { g.clearRect(0, 0, W, H); return; }
+    const dt = Math.min(2, (now - last) / 16.7); last = now;
+    if (ps.length < 220 * NUM && Math.random() < .6 * NUM) add(Math.random() * W, -40 * SZ * dpr, (Math.random() - .5) * 2 * dpr, (0.5 + Math.random()) * dpr);
+    g.clearRect(0, 0, W, H);
+    for (let i = ps.length - 1; i >= 0; i--) {
+      const p = ps[i];
+      p.vx *= Math.pow(p.dr, dt); p.vy = p.vy * Math.pow(p.dr, dt) + .12 * dpr * dt;
+      p.vy = Math.min(p.vy, p.tv);
+      p.ph += .08 * dt;
+      p.x += (p.vx + Math.sin(p.ph) * p.sw) * dt; p.y += p.vy * dt; p.a += p.va * dt;
+      if (p.y > H + p.s) { ps.splice(i, 1); continue; }
+      g.save(); g.translate(p.x, p.y); g.rotate(p.a); g.scale(1, Math.abs(Math.cos(p.a * 1.7)) * .8 + .2);
+      g.fillStyle = p.col; g.fillRect(-p.s / 2, -p.s / 2, p.s, p.s * .6); g.restore();
+    }
+    requestAnimationFrame(loop);
+  };
+  requestAnimationFrame(loop);
+}
+// クリアの曲：さわやかに。鈴の音で駆け上がるアルペジオと、うしろにやわらかい和音（ド・ミ・ソ）
+function playFanfare() {
+  if (!actx) return;
+  [[1046.5, 0], [1318.5, .08], [1568, .16], [2093, .24], [1568, .4], [2093, .48], [2637, .56]].forEach(([f, st], i) =>
+    bell(f, st, i === 6 ? 1.2 : 0.6, i === 6 ? 0.07 : 0.06));
+  [523.25, 659.25, 783.99].forEach(f => tone(f, .24, 1.6, 0.035, 'triangle', 0, 0.08));
+  [2349.3, 2793.8, 3136].forEach((f, i) => tone(f, .8 + i * .07, 0.4, 0.02));   // 最後にきらっと
+}
+const SEL_INK = '#303030';   // 選ぶ画面の、まだ虹色でない字とタイトルの色（黒だと強いので少しグレー）
+const SEL_BG = '#f8f8f8';    // 未クリアと、目標の手数に届いていない字の背景（白より少し暗く）。目標以下で解いた字だけ白
+// 虹色の濃さ：どちらも虹色85%・黒15%（2026-12-11 ユーザー指定。前はクリア 73%、最善手 85%）。
+// 最善手（目標の手数以下）とクリア（目標より多い）は、選ぶ画面では字の地の色で見分ける（SEL_BG_CLEAR）
+const RAINBOW_MIX = 0.85, RAINBOW_MIX_BEST = 0.85;
+const SEL_BG_CLEAR = '#e7f0f8';   // 選ぶ画面で、クリア（目標より多い）の字の地：薄い青（2026-12-11 ユーザー指定。サンプルの #d4e3f2 → #dce9f5 → 30% 白寄りに）
+// 選ぶ画面で、目標の手数に届いていない字とまだクリアしていない字の背景：SEL_BG を 20% 透かす（不透明度 80%、表の地のグレーが透ける）
+const SEL_BG_DONE = '#f8f8f8';   // まだクリアしていない字の地。画面全体の背景と同じ色（2026-12-11 ユーザー指定 #f0f0f0 → #f8f8f8。前は rgba(248,248,248,.8)）。フレンズの画面だけは SEL_BG_VIEW
+const SEL_BG_VIEW = 'rgba(255,255,255,.5)';   // フレンズの盤面を見るとき：最善手でない字とクリアしていない字の地は真っ白の 50%（ユーザー指定）
+const isBest = (ch, m = shownMoves()) => ch in m && m[ch] <= OPTIMAL[ch];
+// sel：選ぶ画面の字（クリアの画面では背景を透かさない）
+// 目標の手数（OPTIMAL）より少ない手数で解いた字：地は金色、字は虹色100%（2026-12-11 ユーザー指定）
+const SUPER_BG = '#f9edc8';   // 金色（トロフィーの #e6b422）25%・白75%（2026-12-11 ユーザー指定。#e6b422 → 白半分 #f3da91 → もっと白く）
+const isSuper = (ch, m = shownMoves()) => ch in m && m[ch] < OPTIMAL[ch];
+// 金色の字に、ときどき十字の星がピカッと光る（2026-12-11 ユーザー指定）。1.5〜4 秒ごとに、金色の字の 1 つの、どこかの角のあたりで
+// 星は 5×5 ドットの十字（真ん中は白、先は薄い金色）。真ん中から広がって、また縮んで消える（.sparkle のアニメーション、1.4 秒）
+const SPARKLE = ['..o..', '..o..', 'oo#oo', '..o..', '..o..'];
+function superSparkle() {
+  setTimeout(superSparkle, 1500 + Math.random() * 2500);
+  if (!document.getElementById('select').classList.contains('show')) return;
+  const bs = [...document.querySelectorAll('#rowGrid .pick.super')];
+  if (!bs.length) return;
+  const b = bs[Math.floor(Math.random() * bs.length)];
+  const c = document.createElement('canvas'); c.width = 5; c.height = 5; c.className = 'sparkle'; c.setAttribute('aria-hidden', 'true');
+  const g = c.getContext('2d');
+  SPARKLE.forEach((row, y) => [...row].forEach((v, x) => { if (v === '.') return; g.fillStyle = v === '#' ? '#ffffff' : '#fff6d0'; g.fillRect(x, y, 1, 1); }));
+  // 置く場所：字の四隅のどれかのあたり（字の上に少しはみ出してもよい）
+  const corner = Math.floor(Math.random() * 4);
+  c.style[corner & 1 ? 'right' : 'left'] = Math.round(Math.random() * 20) + '%';
+  c.style[corner & 2 ? 'bottom' : 'top'] = Math.round(Math.random() * 20) + '%';
+  b.appendChild(c);
+  setTimeout(() => c.remove(), 1500);
+}
+setTimeout(superSparkle, 1500);
+function kanaCanvas(ch, done, best = false, sel = false) {
+  const c = document.createElement('canvas'); c.width = KANA[ch][0].length; c.height = KANA[ch].length;
+  const g = c.getContext('2d');
+  if (done && best && isSuper(ch)) {
+    KANA[ch].forEach((row, y) => [...row].forEach((v, x) => { g.fillStyle = PIX[v] ? RAINBOW[(x + y) % RAINBOW.length] : SUPER_BG; g.fillRect(x, y, 1, 1); }));
+    return c;
+  }
+  KANA[ch].forEach((row, y) => [...row].forEach((v, x) => {
+    g.fillStyle = PIX[v] ? (done ? mix(KANA_PAL.fill[1], RAINBOW[(x + y) % RAINBOW.length], best ? RAINBOW_MIX_BEST : RAINBOW_MIX) : SEL_INK) : (best ? KANA_PAL.fill[0] : sel ? (done ? SEL_BG_CLEAR : viewing ? SEL_BG_VIEW : SEL_BG_DONE) : SEL_BG);
+    g.fillRect(x, y, 1, 1);
+  }));
+  return c;
+}
+const DEBUG_NAMES = true;  // 県選択ボタンの上に県名をグレーのカタカナで出す（はじめはデバッグ用の緑の漢字だった）
+const toKatakana = t => t.replace(/[\u3041-\u3096]/g, c => String.fromCharCode(c.charCodeAt(0) + 0x60));
+function pickButton(ch, done, onclick) {
+  const b = document.createElement('button');
+  b.className = 'pick' + (done ? ' done' : '') + (done && isSuper(ch) ? ' super' : '');
+  b.setAttribute('aria-label', PREF_FULL[ch] + (done ? `（クリア ${shownMoves()[ch]} 手）` : ''));
+  b.appendChild(kanaCanvas(ch, done, isBest(ch), true)); b.title = PREF_FULL[ch];
+  if (DEBUG_NAMES) { const t = document.createElement('span'); t.className = 'dbgName pix'; t.textContent = toKatakana(PREF_READ[ch]); b.appendChild(t); }
+  b.onclick = onclick;
+  return b;
+}
+// 46 字を五十音表の形に並べる。空きは空白
+//   横画面：縦書きの表。あいうえお が縦に 1 列、右の あ行 から左の わ行 へ 10 列 × 5 段
+//   縦画面：横書きの表。あいうえお が横に 1 段、上の あ行 から下の わ行 へ 5 列 × 10 段
+// 表：横画面は 1 行が 1 地方（上の北海道・東北から下の九州・沖縄へ）、縦画面は 1 列が 1 地方（左から右へ）
+const isPortrait = () => innerHeight > innerWidth;
+// 字ごとの点数の一覧：あ から五十音の順に「字・手数/分母・点数」。まだクリアしていない字は「-」
+const scoresBox = document.getElementById('scores');
+function openScores() {
+  // 一番上は「点数の合計/最善の点数」。最善は、クリアした字をどれも目標の手数で解いたときの点数（1 字 20 点）
+  document.getElementById('scoresTotal').textContent = `Score ${totalScore()}/${bestScore()}`;
+  const rb = rowBonus(), rbEl = document.getElementById('scoresBonus');
+  rbEl.textContent = rb ? `Region Bonus +${rb}` : ''; rbEl.style.display = rb ? '' : 'none';
+  const list = document.getElementById('scoresList');
+  list.innerHTML = '';
+  for (const ch of PREF_ORDER) {
+    const m = shownMoves(), done = ch in m, row = document.createElement('div');
+    row.className = 'scoreRow' + (done ? '' : ' none');
+    row.innerHTML = `<span class="ch">${PREF_FULL[ch]}</span><span class="mv pix${isBest(ch) ? ' best' : ''}">${done ? m[ch] : '-'}/${OPTIMAL[ch]}</span><span class="pt pix">${done ? charScore(ch, m[ch]) : '-'}</span>`;
+    list.appendChild(row);
+  }
+  scoresBox.classList.add('show');
+  document.addEventListener('keydown', scoresKey);
+  document.getElementById('scoresClose').focus();
+}
+function closeScores() {
+  scoresBox.classList.remove('show');
+  document.removeEventListener('keydown', scoresKey);
+  document.getElementById('score').focus();
+}
+function scoresKey(e) { if (e.key === 'Escape') { e.preventDefault(); closeScores(); } }
+document.getElementById('score').onclick = openScores;
+document.getElementById('scoresClose').onclick = closeScores;
+scoresBox.onclick = e => { if (e.target === scoresBox) closeScores(); };
+let selPortrait = null;
+// 県選択の表：地方で分けず、県番号の順に 縦 7 マスずつ上から下へ詰め、列は左から右へ（縦画面も横画面も同じ）
+const SEL_ROWS = 7, SEL_COLS = Math.ceil(LEVELS.length / SEL_ROWS);
+const selCell = (r, c) => (LEVELS[c * SEL_ROWS + r] || {}).name;
+function showSelect() {
+  const grid = document.getElementById('rowGrid');
+  grid.innerHTML = '';
+  selPortrait = isPortrait();
+  const cells = [];
+  for (let r = 0; r < SEL_ROWS; r++) for (let c = 0; c < SEL_COLS; c++) cells.push(selCell(r, c) || ' ');
+  grid.style.gridTemplateColumns = `repeat(${SEL_COLS}, auto)`;
+  for (const ch of cells) {
+    if (ch === ' ') { grid.appendChild(document.createElement('div')); continue; }
+    const i = LEVELS.findIndex(lv => lv.name === ch);
+    grid.appendChild(pickButton(ch, ch in shownMoves(), () => { if (!viewing) startStage(i); }));   // ほかの人の画面では遊べない
+  }
+  document.getElementById('score').textContent = `スコア ${totalScore()}/${bestScore()}`;
+  titleLit = Math.floor(Object.keys(shownMoves()).filter(ch => ch in OPTIMAL).length * TITLE.length / LEVELS.length);   // クリアした県の割合だけ、左から虹色（47 県で 8 字とも）
+  // ほかの人の画面：名前を出し、ヘルプの代わりに もどる。右上のボタンとフレンズは隠す
+  const sel = document.getElementById('select');
+  sel.classList.toggle('viewing', !!viewing);
+  document.getElementById('viewName').textContent = viewing ? viewing.name : '';
+  const man = document.getElementById('selManual');
+  if (viewing) { man.textContent = 'もどる'; man.removeAttribute('aria-label'); }
+  else setDotLabel(man, 'ヘルプ');   // プ は フ に丸を足した絵（dotText）
+  sel.classList.add('show');
+  fitSelect();
+  if (!viewing) sendMoves();   // 前に送れなかった記録があれば送る
+}
+// 字の大きさは、画面の幅と高さに収まるいちばん大きいもの。ドットがそろうよう、1 ドットが実際の点の整数倍（6×6 ドット）
+function sizeSelect() {
+  const sel = document.getElementById('select'), grid = document.getElementById('rowGrid');
+  const copy = document.getElementById('copyright'), man = document.getElementById('selFoot');
+  const cols = SEL_COLS, rows = SEL_ROWS;
+  // 表のすぐ下に Manual、そのすぐ下に著作権（間は広げない）。残りの高さと幅は、できるだけ表を大きくするのに使う
+  const gs = getComputedStyle(grid), padG = parseFloat(gs.paddingLeft) || 0, gapG = parseFloat(gs.columnGap) || 0;
+  const pick = grid.querySelector(".pick"), padP = pick ? 2 * (parseFloat(getComputedStyle(pick).paddingLeft) || 0) : 0;
+  const w = sel.clientWidth - (parseFloat(getComputedStyle(sel).paddingLeft) || 0) * 2 - padG * 2 - gapG * (cols - 1);  // 画面の左右の余白・枠の内側・すき間
+  const cs = getComputedStyle(sel), gapY = parseFloat(cs.rowGap) || 0, padB = parseFloat(cs.paddingBottom) || 0;
+  const copyM = parseFloat(getComputedStyle(copy).marginTop) || 0;
+  const h = innerHeight - (grid.getBoundingClientRect().top + sel.scrollTop) - gapY - man.offsetHeight - (gapY + copyM) - copy.offsetHeight
+    - padB - padG * 2 - gapG * (rows - 1);
+  const cell = Math.min(w / cols, h / rows) - padP;                    // ボタンの内側の余白
+  // 字の 1 ドットが画面の実際の点（デバイスピクセル）の整数倍になる大きさにする。ドットの大きさはそろったまま、
+  // 高解像度の画面（スマホは 3 倍が多い）では 6px 刻みより細かく（3 倍なら 2px 刻み）選べるので、余りの高さが小さくなる（2026-12-10）
+  const dpr = window.devicePixelRatio || 1;
+  const px = Math.max(18, Math.floor(cell * dpr / 9) * 9 / dpr);   // 9×9 ドット
+  grid.style.setProperty('--glyph', px + 'px');
+  fitPickNames(grid);
+}
+// 県名（カタカナ）は 24px（1 ドット 3px）。マスに入らない長い名前（ホッカイドウ など）だけ 16px のまま（2026-12-21 ユーザー指定）
+function fitPickNames(grid) {
+  grid.querySelectorAll('.pick .dbgName').forEach(t => {
+    t.style.fontSize = '24px';
+    const r = document.createRange(); r.selectNodeContents(t);   // 字そのものの幅（span はマスいっぱいの幅なので測れない）
+    if (r.getBoundingClientRect().width > t.parentElement.getBoundingClientRect().width - 6) t.style.fontSize = '16px';
+  });
+}
+window.addEventListener('resize', () => {
+  if (!document.getElementById('select').classList.contains('show')) return;
+  if (isPortrait() !== selPortrait) showSelect(); else fitSelect();   // 縦横が変わったら並べ直す
+});
+function startStage(i) {
+  level = i;
+  document.getElementById('select').classList.remove('show');
+  newPuzzle();
+  audioReset(); playStart();   // 選ぶ画面で長く無音だと止まっていることがあるので、問題を始めるたびに作り直す
+  const ch = LEVELS[i].name;
+  sayWhenReady(() => say(PREF_READ[ch] || ch, 1.0));   // 選んだ字を読み上げる（始まりの音のフレーズが終わってから、一拍おいて）
+}
+// 作り直した直後は AudioContext がまだ動いていないことがあるので、動き出してからしゃべる
+function sayWhenReady(f) {
+  if (audioOK()) return f();
+  if (actx) actx.resume().then(f, () => { });
+}
+// タイトルを押すと名前を読み上げる：ラの高さで「いざなぎ」、二拍おいて、ドの高さで「いざなみ」
+function sayTitle() {
+  const b = voiceBuffer('いざなぎ', TITLE_HAMA_PITCH);
+  say('いざなぎ', 0, TITLE_HAMA_PITCH);
+  say('いざなみ', (b ? b.duration : 0.8) + 0.33, TITLE_WAO_PITCH);   // 声の後ろの余白（約 0.07 秒）に 0.33 秒足して、二拍（約 0.4 秒）あける
+}
+document.getElementById('selTitle').onclick = () => { initAudio(); sayWhenReady(sayTitle); };
+
+// ---- アプリ一覧へ移動するボタン（スタート画面の右上） ----
+const APPS_ICON = [
+  '......###...###.',
+  '.....#...#.#...#',
+  '.....#...#.#...#',
+  '.....#..#..#..#.',
+  '.....#..#..#..#.',
+  '....##..####..#.',
+  '..##.......#..#.',
+  '.#............#.',
+  '#.............#.',
+  '#..............#',
+  '############...#',
+  '............#..#',
+  '.###########...#',
+  '.#............#.',
+  '..##........##..',
+  '....########....'
+];
+(() => {
+  const g = document.querySelector('#appsBtn canvas').getContext('2d');
+  g.fillStyle = '#d2d2d2';   // 白に近い薄いグレー（背景 #f8f8f8 の上でうっすら見える）
+  APPS_ICON.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') g.fillRect(x, y, 1, 1); }));
+})();
+const IS_JA = /^ja/i.test(navigator.language || '');
+function appsMessage(ja) {
+  return ja ? 'アプリ一覧に移動します。\nこのゲームを離れますがよろしいですか？'
+            : 'This will take you to the app list.\nDo you want to leave this game?';
+}
+const appsBtn = document.getElementById('appsBtn');
+appsBtn.onclick = () => askConfirm(appsMessage(IS_JA), () => { location.href = 'https://daisuqe.github.io/'; }, { cls: 'apps', returnFocus: appsBtn });
+
+// ---- 著作権の表示と LICENSE（LICENSE ファイルと同じ文） ----
+const LICENSE_TEXT = "Copyright (c) 2026 daisuqe. All rights reserved.\nThis game (\"Izanagi Izanami\"), including its source code, graphics, music data, and\ntext, is the property of the copyright holder. No license is granted to copy,\nmodify, distribute, sublicense, sell, or publish any part of it, in source or\ncompiled form, without prior written permission from the copyright holder.\nYou may play the game as published at its official page.\n本ゲーム「イザナギイザナミ」(ソースコード、画像、音楽データ、文章を含む)の著作権は、\ndaisuqe が保有します。著作権者の事前の書面による許可なく、全部または一部を、\n複製、改変、再配布、転載、販売、公開することを禁じます。\n公式に公開されているページで、遊ぶことは自由です。";
+document.getElementById('licenseText').textContent = LICENSE_TEXT;
+const licenseBox = document.getElementById('license'), copyrightBtn = document.getElementById('copyright');
+function closeLicense() {
+  licenseBox.classList.remove('show');
+  document.removeEventListener('keydown', licenseKey);
+  copyrightBtn.focus();
+}
+function licenseKey(e) { if (e.key === 'Escape') { e.preventDefault(); closeLicense(); } }
+copyrightBtn.onclick = () => {
+  licenseBox.classList.add('show');
+  document.addEventListener('keydown', licenseKey);
+  document.getElementById('licenseClose').focus();
+};
+document.getElementById('licenseClose').onclick = closeLicense;
+licenseBox.onclick = e => { if (e.target === licenseBox) closeLicense(); };
+
+// ---- ウサギ：選ぶ画面とゲーム中に、画面の下をのんびり動く（絵は _work/art/rabbit_AN/rabbit_all_16x16_v2.psd） ----
+// 絵は左向き。# = 体（字と同じグレー）、o = 目と口（白）。右へ行くときは左右を反転して描く
+const RABBIT = {
+  idle: [
+    ['................', '................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#####........', '....####........', '....######......', '....#######.#...', '....#.######....', '...##.######....'],
+    ['................', '................', '................', '......##........', '.....##.###.....', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#####........', '....####........', '....######......', '....#######.#...', '....#.######....', '...##.######....'],
+    ['................', '................', '................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#######.......', '..##o####.......', '...#####........', '....######......', '....#######.#...', '....#.######....', '...##.######....'],
+    ['................', '................', '................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#####........', '....######......', '....#######.#...', '....#.######....', '...##.######....'],
+  ],
+  idle_sniff: [
+    ['................', '................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#####........', '....####........', '....######......', '....#######.#...', '....#.######....', '...##.######....'],
+    ['................', '................', '................', '.....##.##......', '....##.##.......', '....#..#........', '..#####.........', '.#######........', '.#o##o##........', '.##o####........', '..#####.........', '....####........', '....######......', '....#######.#...', '...##.######....', '......######....'],
+    ['................', '................', '.....##.##......', '....##.##.......', '....#..#........', '..#####.........', '.#######........', '.#o##o##........', '.##o####........', '..#####.........', '....####........', '....#####.......', '....######.#....', '....#######.....', '...##.######....', '......######....'],
+    ['................', '................', '................', '.....##.........', '....##.###......', '....#..#........', '..#####.........', '.#######........', '.#o##o##........', '.##o####........', '..#####.........', '....####........', '....######......', '....#######.#...', '...##.######....', '......######....'],
+  ],
+  idle_groom: [
+    ['................', '................', '................', '.......##.##....', '......##.##.....', '......#..#......', '....#####.......', '...#######......', '...#o##o##......', '...##o####......', '....#####.......', '..#..####.......', '..########......', '....#######.#...', '......######....', '.....#######....'],
+    ['................', '................', '................', '.......##.##....', '......##.##.....', '......#..#......', '....#####.......', '...#######......', '...#######......', '...##o####......', '.##.#####.......', '..#######.......', '...#######......', '.....#######....', '......######....', '.....#######....'],
+    ['................', '................', '................', '................', '.......##.##....', '......##.##.....', '......#..#......', '....#####.......', '...#######......', '..########......', '..###o####......', '..#######.......', '...#######......', '.....#######....', '......######....', '.....#######....'],
+    ['................', '................', '................', '.......##.......', '......##.###....', '......#..#......', '....#####.......', '...#######......', '...#o##o##......', '.#.##o####......', '.##.#####.......', '..#######.......', '...#######......', '.....######.#...', '......######....', '.....#######....'],
+  ],
+  idle_stand: [
+    ['................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#####........', '....#####.......', '...#######......', '..##.######.....', '.....######.#...', '......######....', '.....#######....'],
+    ['.......##.##....', '......##.##.....', '......#..#......', '....#####.......', '...#######......', '...#o##o##......', '...##o####......', '....#####.......', '.....####.......', '....#####.......', '...######.......', '...#..####......', '......#####.....', '......#####.#...', '......######....', '.....######.....'],
+    ['.......##.......', '......##.###....', '......#..#......', '....#####.......', '...#######......', '...#o##o##......', '...##o####......', '....#####.......', '.....####.......', '....#####.......', '..#######.......', '......####.#....', '......#####.....', '......#####.....', '......######....', '.....######.....'],
+    ['................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#####........', '....#####.......', '....######......', '...########.....', '...#.######.#...', '......######....', '.....######.....'],
+  ],
+  run: [
+    ['................', '................', '.......##.##....', '......##.##.....', '.....#..##......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#####........', '....#####.......', '...########.#...', '...#########....', '...##..#####....', '....#......##...', '.........####...'],
+    ['................', '................', '.....###........', '....#..#####....', '..#####.........', '.#######........', '.#o##o##........', '.##o####........', '..#####.........', '...########.#...', '..##########....', '.###..#######...', '##.......#####..', '.............###', '................', '................'],
+    ['................', '................', '................', '.....##.###.....', '....##.##.......', '....#..#........', '..#####.........', '.#######........', '.#o##o##........', '.##o######......', '..###########...', '...#########....', '...#########....', '..###..####.....', '.##...###.......', '................'],
+    ['................', '................', '................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#######......', '....#######.#...', '....########....', '.....######.....', '....######......'],
+  ],
+};
+const RABBIT_BODY = '#c0c0c0';   // 体はボタンの地の色（2026-12-10 ユーザー指定）
+const RABBIT_EYE = '#f8f8f8';   // 目と鼻は背景と同じ色（体はタイトルと同じ SEL_INK）
+RABBIT.base = [['................', '................', '................', '......##.##.....', '.....##.##......', '.....#..#.......', '...#####........', '..#######.......', '..#o##o##.......', '..##o####.......', '...#####........', '....####........', '....######......', '....#######.#...', '....#.######....', '...##.######....']];   // じっとしている絵（rabbit_base）
+// しっぽを振る：じっとしているときに、ときどき しっぽ（右下の 1 ドット）を体の側へ 1 ドット寄せては戻す、をぱぱっと数回（ユーザー指定）
+RABBIT.wag = [RABBIT.base[0].map((row, y) => y === 13 ? row.slice(0, 11) + '#.' + row.slice(13) : row), RABBIT.base[0]];
+// 1 コマの長さ（ミリ秒）。大人しめにするため、どれもゆっくり。base は 1 コマを 2〜4 秒（rabbitNext）
+const RABBIT_MS = { base: 3000, wag: 90, idle: 600, idle_sniff: 320, idle_groom: 300, idle_stand: 400, run: 170 };   // 2026-12-10 もっとゆっくりに（ユーザー指定）
+// 次にする動きの選ばれやすさ。じっとしている（base）時間が全体の 4 割くらいになるように（ユーザー指定）。
+// base 2〜4 秒、idle 2〜3 回くり返し、sniff・groom・stand は 1 回だけで続けてはしない、run は 30〜110px
+// stand は半分くらい、立ったまま（2 コマ目）2〜5 秒止まる（ユーザー指定）
+const RABBIT_PICK = [['base', .40], ['idle', .17], ['idle_sniff', .10], ['idle_groom', .09], ['idle_stand', .14], ['run', .10]];
+const RABBIT_SPEED = 78;   // 跳ねて進む速さ（px/秒）。2026-12-10 ユーザー指定で 26 から 3 倍
+const rabbitCv = document.getElementById('rabbit'), rabbitG = rabbitCv.getContext('2d');
+// 1 ドットの大きさ：広い画面は 6px、スマホなどは 4px。ドットがどれも同じ大きさになるよう整数（2026-12-10 ユーザー指定、7px・5px から 1px 小さく）
+function rabbitDot() { return innerHeight >= 700 && innerWidth >= 500 ? 6 : 4; }   // layout から先に呼ばれるので function で書く
+// ウサギのために下をあける高さ。選ぶ画面とゲーム画面の下の余白（--rabbitH）に使う
+// ウサギは画面の下の安全な場所（iPhone のホームバーの上、env(safe-area-inset-bottom)）に立つので、その分も含める。
+// 前は含めておらず、iPhone のホーム画面アプリで盤とウサギが重なっていた（2026-12-10）
+// （layout から先に呼ばれるので、測るための要素はその場で作る）
+function safeBottom() {
+  let p = document.getElementById('safeProbe');
+  if (!p) {
+    p = document.createElement('div'); p.id = 'safeProbe';
+    p.style.cssText = 'position:fixed;left:0;top:0;width:0;height:0;visibility:hidden;padding-bottom:env(safe-area-inset-bottom)';
+    document.body.appendChild(p);
+  }
+  return parseFloat(getComputedStyle(p).paddingBottom) || 0;
+}
+function rabbitReserve() {
+  const safe = safeBottom();
+  const h = 16 * rabbitDot() + 6 + Math.max(0, safe - 3);   // ウサギの下は max(3px, safe-area)
+  document.documentElement.style.setProperty('--rabbitH', h + 'px');
+  return h;
+}
+const rb = { x: null, dir: -1, anim: 'base', f: 0, t: 0, loops: 0, want: 1, ms: 3000, goal: null, holdF: -1, holdMs: 0 };
+function rabbitDraw() {
+  rabbitG.clearRect(0, 0, 16, 16);
+  RABBIT[rb.anim][rb.f].forEach((row, y) => [...row].forEach((c, x) => {
+    if (c === '.') return;
+    rabbitG.fillStyle = c === '#' ? RABBIT_BODY : RABBIT_EYE;
+    rabbitG.fillRect(x, y, 1, 1);
+  }));
+  const d = rabbitDot();
+  rabbitCv.style.width = rabbitCv.style.height = 16 * d + 'px';
+  rabbitCv.style.left = Math.round(rb.x / d) * d + 'px';   // ドットの大きさ単位で動かす
+  rabbitCv.style.transform = rb.dir > 0 ? 'scaleX(-1)' : '';
+}
+// want 回くり返したら次へ。ms は 1 コマの長さ（省けば RABBIT_MS）
+// holdF のコマだけ holdMs のあいだ止まる（立ったまま止まる、など）
+function rabbitSet(anim, want, ms, holdF = -1, holdMs = 0) { rb.anim = anim; rb.f = 0; rb.t = 0; rb.loops = 0; rb.want = want; rb.ms = ms || RABBIT_MS[anim]; rb.holdF = holdF; rb.holdMs = holdMs; rb.speed = RABBIT_SPEED; }
+// 次に何をするか：じっとしている（base）が多く、ときどき 耳を動かす・においをかぐ・毛づくろい・立ち上がる・少し跳ねて動く
+function rabbitNext() {
+  const size = 16 * rabbitDot(), maxX = Math.max(0, innerWidth - size), prev = rb.anim;
+  let a;
+  do {   // においをかぐ・毛づくろい・立ち上がる は、同じものを続けない
+    let r = Math.random();
+    a = (RABBIT_PICK.find(([, w]) => (r -= w) < 0) || RABBIT_PICK[0])[0];
+  } while (a === prev && a.startsWith('idle_'));
+  // じっとしていたあと、7 割くらいで しっぽを 2〜4 回振って、またしばらくじっとする
+  if (prev === 'base' && rb.wagged === false && Math.random() < .7 + rabbitLove * .03) { rb.wagged = true; return rabbitSet('wag', 2 + Math.floor(Math.random() * 3)); }
+  if (prev === 'wag') return rabbitSet('base', 1, 1000 + Math.random() * 1500);
+  rb.wagged = a !== 'base';
+  if (a === 'base') return rabbitSet('base', 1, 2000 + Math.random() * 2000);
+  if (a === 'idle') return rabbitSet('idle', 2 + Math.floor(Math.random() * 2));
+  if (a === 'idle_stand' && Math.random() < .5) return rabbitSet(a, 1, 0, 1, 2000 + Math.random() * 3000);
+  if (a !== 'run') return rabbitSet(a, 1);
+  // 跳ねて動く：30〜110px。画面の端に近ければ反対へ
+  let dir = Math.random() < .5 ? -1 : 1;
+  const dist = 30 + Math.random() * 80;
+  if (rb.x + dir * dist < 0 || rb.x + dir * dist > maxX) dir = -dir;
+  rb.goal = Math.max(0, Math.min(maxX, rb.x + dir * dist));
+  rb.dir = dir;
+  rabbitSet('run', Infinity);
+}
+let rabbitLast = 0;
+function rabbitTick(now) {
+  const dt = Math.min(100, now - (rabbitLast || now)); rabbitLast = now;
+  const size = 16 * rabbitDot(), maxX = Math.max(0, innerWidth - size);
+  if (rb.x === null) rb.x = Math.round(maxX * (.15 + Math.random() * .7));
+  rb.x = Math.max(0, Math.min(maxX, rb.x));
+  let changed = false;
+  if (rb.anim === 'run') {
+    rb.x += rb.dir * rb.speed * dt / 1000;
+    if ((rb.dir < 0 && rb.x <= rb.goal) || (rb.dir > 0 && rb.x >= rb.goal)) { rb.x = rb.goal; rabbitNext(); }
+    changed = true;
+  }
+  rb.t += dt;
+  for (let fm; rb.t >= (fm = rb.f === rb.holdF ? rb.holdMs : rb.ms);) {
+    rb.t -= fm; rb.f++; changed = true;
+    if (rb.f >= RABBIT[rb.anim].length) { rb.f = 0; if (++rb.loops >= rb.want) rabbitNext(); }
+  }
+  if (changed) rabbitDraw();
+  requestAnimationFrame(rabbitTick);
+}
+// ---- 画面全体がずれないように（iPhone。2026-12-10 ユーザーの報告：ゲーム中に画面全体がずれ、ドラッグで動く） ----
+// 2 本指で広げる（拡大）を止める。iPhone は user-scalable=no を無視するため
+document.addEventListener('gesturestart', e => e.preventDefault(), { passive: false });
+document.addEventListener('gesturechange', e => e.preventDefault(), { passive: false });
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+// キーボード（名前の入力）が閉じたあとや、何かのはずみでページがずれたら元に戻す
+function unshift() { if (scrollX || scrollY) scrollTo(0, 0); }
+document.addEventListener('focusout', () => setTimeout(unshift, 100));
+window.addEventListener('scroll', () => { if (!(document.activeElement && document.activeElement.tagName === 'INPUT')) unshift(); });
+rabbitReserve(); rb.x = null; requestAnimationFrame(t => { rabbitTick(t); rabbitDraw(); });
+// ---- ウサギに触る：なでると だんだん なつく、タップすると逃げる（2026-12-10 ユーザー指定） ----
+// なつき度 rabbitLove は -5〜10（はじめ 0）。端末に残す。
+// なでる（押したまま、またはマウスを乗せたまま、ウサギの上で動かす）：しっぽを振り、なつき度が上がる。とてもなついていると、まれにハートが出る。
+//   なついていない（0 より下）ときは、なでても半分くらいは逃げる。
+// タップ：なつき度が下がる。なついていないほど遠くへ速く逃げる。とてもなついている（7 以上）と逃げずに立ち上がるだけ
+const LOVE_KEY = 'izanagi.rabbitLove';
+let rabbitLove = 0;
+try { rabbitLove = Math.max(-5, Math.min(10, +localStorage.getItem(LOVE_KEY) || 0)); } catch (e) { }
+function rabbitLoveAdd(d) {
+  rabbitLove = Math.max(-5, Math.min(10, rabbitLove + d));
+  try { localStorage.setItem(LOVE_KEY, String(rabbitLove)); } catch (e) { }
+}
+// 逃げる：触った所の反対へ。dist px を speed px/秒で
+function rabbitFlee(fromX, dist, speed) {
+  const size = 16 * rabbitDot(), maxX = Math.max(0, innerWidth - size);
+  let dir = fromX > rb.x + size / 2 ? -1 : 1;
+  if ((dir < 0 && rb.x < 20) || (dir > 0 && rb.x > maxX - 20)) dir = -dir;   // 端にいたら反対へ
+  rb.dir = dir; rb.goal = Math.max(0, Math.min(maxX, rb.x + dir * dist));
+  rabbitSet('run', Infinity, 90); rb.speed = speed; rb.wagged = true;
+  rabbitDraw();
+}
+// ハート（7×6）。なでてなつき度が上がったときに出す
+const HEART = ['.##.##.', '#######', '#######', '.#####.', '..###..', '...#...'];
+function rabbitHeart() {
+  const d = rabbitDot(), c = document.createElement('canvas'), r = rabbitCv.getBoundingClientRect();
+  c.width = 7; c.height = 6; c.className = 'rabbitHeart';
+  // 色：ドットごとに虹色と体の色のあいだ（半分ずつ。虹色はタイトルと同じく斜めに 1 段ずつ次の色）
+  const g = c.getContext('2d');
+  HEART.forEach((row, y) => [...row].forEach((v, x) => { if (v !== '#') return; g.fillStyle = mix(RABBIT_BODY, RAINBOW[(x + y) % RAINBOW.length], .5); g.fillRect(x, y, 1, 1); }));
+  c.style.width = 7 * d + 'px'; c.style.height = 6 * d + 'px';
+  c.style.left = r.left + r.width / 2 - 3.5 * d + (Math.random() - .5) * 4 * d + 'px';
+  c.style.top = r.top - 4 * d + 'px';
+  document.body.appendChild(c);
+  setTimeout(() => c.remove(), 1100);
+}
+let petLast = 0, petDist = 0;
+function rabbitPet(x) {
+  const now = performance.now();
+  if (rb.anim === 'run' && rb.speed > RABBIT_SPEED) return;   // 逃げている最中はなでられない
+  if (now - petLast < 350) return;   // 続けてなでても 0.35 秒に 1 回
+  petLast = now;
+  if (rabbitLove < 0 && Math.random() < .5) { rabbitLoveAdd(.25); return rabbitFlee(x, 60 + Math.random() * 60, 160); }
+  rabbitLoveAdd(.5);
+  if (rb.anim !== 'wag') rabbitSet('wag', 3); else rb.want = rb.loops + 3;   // なでている間は しっぽを振りつづける
+  rb.wagged = true;
+  // ハートは超レア（ユーザー指定）：なつき度 10 で 1 回なでるごとに 2%、7 以上で 0.5%、それより下は出ない
+  if (Math.random() < (rabbitLove >= 10 ? .02 : rabbitLove >= 7 ? .005 : 0)) rabbitHeart();
+  rabbitDraw();
+}
+function rabbitTap(x) {
+  rabbitLoveAdd(-1);
+  if (rabbitLove >= 7) { rabbitSet('idle_stand', 1); rb.wagged = true; return rabbitDraw(); }   // なついていれば びっくりして立つだけ
+  const shy = (7 - rabbitLove) / 12;   // なついていないほど 1 に近い
+  rabbitFlee(x, 60 + shy * 200, 120 + shy * 180);
+}
+let petDown = null;
+rabbitCv.addEventListener('pointerdown', e => {
+  petDown = { x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 }; petDist = 0;
+  try { rabbitCv.setPointerCapture(e.pointerId); } catch (err) { }
+});
+rabbitCv.addEventListener('pointermove', e => {
+  const pressed = !!petDown;
+  if (!pressed && e.pointerType !== 'mouse') return;
+  const d = Math.hypot(e.movementX || 0, e.movementY || 0);
+  if (pressed) petDown.moved += d;
+  // 押したまま、またはマウスを乗せたまま 30px 動かすごとに 1 回なでる
+  if (pressed && petDown.moved < 12) return;
+  petDist += d;
+  if (petDist >= 30) { petDist = 0; rabbitPet(e.clientX); }
+});
+rabbitCv.addEventListener('pointerup', e => {
+  const p = petDown; petDown = null;
+  if (p && p.moved < 12 && performance.now() - p.t < 500) rabbitTap(e.clientX);
+});
+rabbitCv.addEventListener('pointercancel', () => { petDown = null; });
+window.addEventListener('resize', rabbitReserve);
+
+// ---- オンライン：ほかの人のトップ画面を見る（Cloudflare Workers + D1、server/） ----
+// 名前を登録した人は、字ごとのいちばん少ない手数をサーバーに送る。左上のボタンで一覧を開き、選んだ人のトップ画面（五十音の表）を見る。
+// サーバーは最大100人。点数の順（同じ点なら先に届いた人が上）。名前は5文字まで、あとから変えられない。持ち主は確かめない
+const PLAYERS_API = '';   // 空ならオンラインの機能は出さない
+const ME_KEY = 'izanagi.me', DIRTY_KEY = 'izanagi.netDirty', NAME_MAX = 5;
+function meGet() { try { const v = JSON.parse(localStorage.getItem(ME_KEY)); return v && v.name ? v : null; } catch (e) { return null; } }
+function meSet(v) { try { localStorage.setItem(ME_KEY, JSON.stringify(v)); } catch (e) { } }
+function netDirty(on) {
+  try { if (on === undefined) return localStorage.getItem(DIRTY_KEY) === '1'; localStorage.setItem(DIRTY_KEY, on ? '1' : '0'); } catch (e) { }
+  return false;
+}
+function api(path, body) {
+  return fetch(PLAYERS_API + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) } : {}).then(r => r.json());
+}
+// オフラインモード：オンにすると、一度開けば電波がなくても遊べる（sw.js がゲームのファイルを端末に保存しておく）
+// ヘルプの一番下のスイッチで切りかえる。デフォルトはオフ（2026-12-15 ユーザー指定）。
+// オフのときは登録を解除して保存したファイルも消す（前の版でもう登録された端末も、開けばオフになる）
+const OFFLINE_KEY = 'izanagi.offline';
+const swOK = 'serviceWorker' in navigator && /^https?:$/.test(location.protocol);
+const offlineOn = () => { try { return localStorage.getItem(OFFLINE_KEY) === '1'; } catch (e) { return false; } };
+function applyOffline(on) {
+  if (!swOK) return;
+  if (on) { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { }); return; }   // sw.js はいつも新しいものを見に行く
+  navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => { });
+  if (window.caches) caches.keys().then(ks => ks.filter(k => k.startsWith('hamayara-wao')).forEach(k => caches.delete(k))).catch(() => { });
+}
+{
+  const sw = document.getElementById('offlineSw');
+  document.getElementById('offlineRow').hidden = !swOK;
+  sw.setAttribute('aria-checked', offlineOn());
+  sw.onclick = () => {
+    const on = !offlineOn();
+    try { localStorage.setItem(OFFLINE_KEY, on ? '1' : '0'); } catch (e) { }
+    sw.setAttribute('aria-checked', on);
+    applyOffline(on);
+  };
+  applyOffline(offlineOn());
+}
+// 電波が戻ったら、送っていない記録をすぐ送る
+window.addEventListener('online', () => sendMoves());
+// 自分の記録を送る（登録した人だけ。送れなかったら次に選ぶ画面を出したときにまた送る）
+let sending = null;
+function sendMoves(force) {
+  const me = meGet();
+  if (!PLAYERS_API || !me || sending || !(force || netDirty())) return sending || Promise.resolve(null);
+  const moves = {}; for (const ch in bestMoves) if (ch in OPTIMAL) moves[ch] = bestMoves[ch];
+  sending = api('/api/moves', { name: me.name, moves })
+    .then(r => { if (r && r.ok) netDirty(false); return r; }, () => ({ ok: false, error: 'net' }))
+    .finally(() => { sending = null; });
+  return sending;
+}
+// 名前：見た目の文字で数える（どの言語でも1文字は1文字）
+const gCount = t => { try { return [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(t)].length; } catch (e) { return [...t].length; } };
+const cleanName = t => String(t || '').normalize('NFC').replace(/\s+/g, ' ').trim();
+const nameKey = t => t.normalize('NFKC').toLowerCase();
+/* 使えない名前（下品・悪意のある言葉）。完全ではなく「なるべく」。サーバーとゲームで同じものを使う（Chain Poker と同じ一覧）
+   比べる前に：NFKC・小文字・カタカナ→ひらがな・数字や記号の置きかえ（0→o など）・空白と記号を消す */
+const BAD_PART=['fuck','fuk','fck','shit','cunt','dick','cock','puss','slut','whor','bitc','nigg','nigr','nazi','hitl','porn','rape','twat','wank','jizz','kike','spic','chink','retard','faggot','dildo','penis','vagin','anus','anal','boob','tits','cum',
+  'ちんこ','ちんぽ','ちんちん','まんこ','うんこ','うんち','せっくす','おっぱい','ころす','ころせ','しね','きちがい','きちが','がいじ','ちょん','しなじん','れいぷ','ふぁっく','やりまん','やりちん','ちくび','いんぽ','死ね','氏ね','殺す','殺せ','糞','屑','犯す','強姦','売春','支那','池沼','基地外','害児','肉便器','淫','痴漢',
+  '씨발','시발','ㅅㅂ','ㅆㅂ','병신','ㅂㅅ','좆','존나','개새','새끼','지랄','애미','니미','보지','자지','섹스','꺼져','닥쳐','엠창','느금','쪽발','쪽바리','한남충','김치녀','창녀','걸레',
+  '傻逼','操你','妈的','他妈','屌','日你','婊子','鸡巴'];
+const BAD_EXACT=['ass','fag','sex','kkk','tit','dik','wtf','stfu','gay','hoe','ho','die','kill','jap','うざい','かす','ばか','あほ','ごみ','くず','ぶす','でぶ','はげ','미친','바보','멍청'];
+function badKey(t){
+  let s=String(t||'').normalize('NFKC').toLowerCase();
+  s=s.replace(/[ァ-ヶ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60));   // カタカナ→ひらがな
+  s=s.replace(/[0134578@$!|]/g,c=>({'0':'o','1':'i','3':'e','4':'a','5':'s','7':'t','8':'b','@':'a','$':'s','!':'i','|':'i'})[c]);
+  return s.replace(/[\s\-_.・ー〜~*+=#^'"`,:;()\[\]{}<>\/\\?]/g,'');
+}
+function badName(t){const k=badKey(t);if(!k)return false;return BAD_EXACT.includes(k)||BAD_PART.some(w=>k.includes(w))}
+const BAD_CHARS = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff<>]/;
+const NET_ERR = {
+  empty: ['名前を入れてください', 'Please enter a name'],
+  'too-long': [`${NAME_MAX}文字までです`, `Up to ${NAME_MAX} characters`],
+  'bad-char': ['使えない文字が入っています', 'This name has characters that cannot be used'],
+  'bad-word': ['この名前は使えません', 'This name cannot be used'],
+  full: ['100人いっぱいで、今の点数では入れませんでした。\n点数が上がると入れます', 'The list is full (100 players).\nRaise your score to get in'],
+  rate: ['送りすぎです。しばらくしてからもう一度', 'Too many requests. Please try again later'],
+  net: ['つながりませんでした', 'Could not connect'],
+};
+const netErr = e => (NET_ERR[e] || NET_ERR.net)[IS_JA ? 0 : 1];
+function nameError(v) { return !v ? 'empty' : BAD_CHARS.test(v) ? 'bad-char' : gCount(v) > NAME_MAX ? 'too-long' : badName(v) ? 'bad-word' : null; }
+
+// 一覧を開くのは、選ぶ画面の下の段の「フレンズ」（スコアとヘルプの間）。
+// 前は左上のトロフィーだった（絵は _work/art/trophy/ にとってある。金色85%・虹色15%で描いていた）
+const playersBtn = document.getElementById('friends');
+playersBtn.hidden = !PLAYERS_API;
+// ---- ドットで描く文字（フレンズ・ヘルプ） ----
+// Yodaka のカタカナは 5×5 で、ズ・プ が読みにくい（ユーザー指定）。ズ は ス に点々、プ は フ に丸を足した絵にする。
+// ほかの字は Yodaka と同じ形（yodaka.ttf をドットに読み取ったもの）。字の下をそろえ、字の間は 1 ドット。
+// 大きさは 1 ドット = 0.125em（Yodaka を 24px で使うと 3px、16px で 2px、32px で 4px）なので、まわりの字と同じ大きさになる
+const DOT_GLYPH = {
+  'フ': ['#####', '....#', '....#', '...#.', '.##..'],
+  'レ': ['#...', '#...', '#..#', '#.#.', '##..'],
+  'ン': ['#....', '.#..#', '....#', '...#.', '###..'],
+  'ヘ': ['.#...', '#.#..', '...#.', '....#'],
+  'ル': ['..#..', '#.#..', '#.#..', '#.#.#', '#.##.'],
+  'ズ': ['.....#.#', '#####...', '...#....', '..#.....', '.#.#....', '#...#...'],   // ス＋点々
+  'プ': ['......#.', '.....#.#', '#####.#.', '....#...', '....#...', '...#....', '.##.....'],   // フ＋丸
+  '日': ['#####', '#...#', '#...#', '#####', '#...#', '#...#', '#####'],   // Yodaka に漢字がないので描く
+  '本': ['...#...', '#######', '..###..', '.#.#.#.', '#..#..#', '..###..', '...#...'],
+};
+function dotText(el, str, color = '#0a0a0a') {
+  const gs = [...str].map(ch => DOT_GLYPH[ch]);
+  const h = Math.max(...gs.map(g => g.length)), w = gs.reduce((a, g) => a + g[0].length, 0) + gs.length - 1;
+  const c = document.createElement('canvas'); c.width = w; c.height = h; c.className = 'dotText'; c.setAttribute('aria-hidden', 'true');
+  c.style.width = w * .125 + 'em'; c.style.height = h * .125 + 'em';
+  const g = c.getContext('2d'); g.fillStyle = color;
+  let x0 = 0;
+  for (const rows of gs) {
+    const y0 = h - rows.length;   // 字の下をそろえる
+    rows.forEach((row, y) => [...row].forEach((v, x) => { if (v === '#') g.fillRect(x0 + x, y0 + y, 1, 1); }));
+    x0 += rows[0].length + 1;
+  }
+  el.querySelectorAll('.dotText, .dotTextAlt').forEach(n => n.remove());
+  el.setAttribute('aria-label', str);
+  return c;
+}
+// ボタンや見出しの字を、ドットの絵に置きかえる（見出しの 2 人の絵は残す）
+function setDotLabel(el, str) {
+  [...el.childNodes].forEach(n => { if (n.nodeType === 3) n.remove(); });
+  el.appendChild(dotText(el, str));
+}
+setDotLabel(playersBtn, 'フレンズ');
+// Players の画面の見出しの左に出す絵：2人（16×16、ユーザーの絵）。1 ドット 2px、見出しの字と同じ色
+const PEOPLE_ICON = [
+  '................',
+  '................',
+  '.#####..........',
+  '#######...#####.',
+  '###.#.#..#######',
+  '###.#.#..#.#.###',
+  '#######..#.#.###',
+  '##.####..#######',
+  '##....#..#.##.##',
+  '.######..#....##',
+  '..##.....######.',
+  '.#####......##..',
+  '#######...#####.',
+  '#######..#######',
+  '#######..#######',
+  '#######..#######'
+];
+(() => {
+  const c = document.createElement('canvas'); c.width = 16; c.height = 16; c.setAttribute('aria-hidden', 'true');
+  const g = c.getContext('2d'); g.fillStyle = '#0a0a0a';
+  PEOPLE_ICON.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') g.fillRect(x, y, 1, 1); }));
+  const t = document.getElementById('playersTitle');
+  setDotLabel(t, 'フレンズ');
+  t.prepend(c);
+})();
+
+// ---- 日本地図 ----
+// クリアした県だけを描く。はじめは何もなく、県をクリアするたびに日本ができていく（イザナギ・イザナミ）。
+// 形は本当の県の形を粗くしたポリゴン。少し傾けて見た厚みのある板（2.5D）にし、輪郭を線で描く
+// @@MAP_START@@
+const JAPAN_MAP = {   // 都道府県の形（Natural Earth 1:10m、パブリックドメイン。_work/tools/make_map.py → embed_map.py）
+  frame: null,   // 沖縄の枠 [x, y, 幅, 高さ]
+  color: [3, 3, 5, 3, 4, 5, 2, 0, 4, 3, 4, 1, 6, 0, 1, 2, 6, 0, 2, 0, 1, 1, 3, 5, 4, 6, 5, 0, 1, 2, 6, 3, 4, 2, 4, 5, 0, 6, 1, 0, 5, 2, 3, 1, 2, 6, 4],
+  shape: [
+    [29,13025,3209,13113,2857,13634,2524,13504,2195,14159,2380,14364,2203,14295,1808,14540,1582,14666,879,14494,269,14786,0,16229,1407,17048,1606,17534,1175,17316,1746,17467,2193,17925,2147,17269,2531,16357,2676,15835,3592,14683,2921,14003,3221,13618,2941,13449,3261,14183,3721,13747,3693,13382,4119,13196,3939,13330,3538],   // 北海道
+    [34,13167,5091,13100,4912,13250,4753,13421,4725,13473,4493,13543,4495,13413,4397,13490,4255,13587,4337,13725,4326,13782,4667,13902,4637,13932,4510,14112,4648,14172,4609,14247,4365,14188,4256,13832,4375,13952,3974,14245,4167,14397,4094,14338,4359,14364,4795,14419,4958,14573,5069,14469,5161,14266,5165,14033,5307,13962,5276,13989,5110,13916,5024,13737,5109,13640,5108,13544,5040],   // 青森県
+    [21,14573,5069,14888,5970,14761,6423,14540,6553,14426,6534,14380,6711,14281,6707,14198,6767,14114,6698,14126,6657,13827,6569,13857,6346,13745,6128,13868,5889,13846,5680,13917,5642,13905,5340,13962,5276,14033,5307,14266,5165,14469,5161],   // 岩手県
+    [25,14540,6553,14396,6859,14447,7253,14291,7111,14086,7160,13968,7631,13912,7637,13900,7722,13831,7750,13740,7638,13431,7556,13441,7475,13577,7368,13686,7068,13645,6889,13697,6861,13713,6765,13644,6639,13827,6569,14126,6657,14114,6698,14198,6767,14281,6707,14380,6711,14426,6534],   // 宮城県
+    [24,13116,6405,13261,5793,13186,5640,13019,5662,12968,5532,13069,5559,13195,5395,13232,5165,13167,5091,13544,5040,13640,5108,13737,5109,13916,5024,13989,5110,13962,5276,13905,5340,13917,5642,13846,5680,13868,5889,13745,6128,13857,6346,13827,6569,13644,6639,13490,6517],   // 秋田県
+    [23,12848,6975,13030,6703,13116,6405,13490,6517,13644,6639,13713,6765,13697,6861,13645,6889,13686,7068,13577,7368,13441,7475,13431,7556,13431,7740,13386,7780,13297,7798,13158,7709,12990,7700,12903,7611,12953,7333,13057,7302,13107,7220,12978,7133,12971,7026],   // 山形県
+    [27,13968,7631,14056,8143,13990,8554,13858,8674,13674,8594,13670,8657,13577,8726,13405,8596,13355,8461,13145,8377,12695,8618,12577,8575,12594,8381,12530,8295,12556,8102,12852,8014,12838,7896,12990,7700,13158,7709,13297,7798,13386,7780,13431,7740,13431,7556,13740,7638,13831,7750,13900,7722,13912,7637],   // 福島県
+    [17,13858,8674,13669,9237,13735,9507,13908,9785,13659,9632,13316,9666,13013,9441,12949,9368,12933,9317,13036,9286,13175,9158,13359,9106,13429,8802,13405,8596,13577,8726,13670,8657,13674,8594],   // 茨城県
+    [14,12695,8618,13145,8377,13355,8461,13405,8596,13429,8802,13359,9106,13175,9158,13036,9286,12933,9317,12880,9260,12760,9252,12677,9152,12766,8948,12651,8876],   // 栃木県
+    [21,12577,8575,12695,8618,12651,8876,12766,8948,12677,9152,12760,9252,12880,9260,12933,9317,12949,9368,12494,9250,12431,9382,12162,9551,12056,9367,12092,9120,11949,9120,11899,9053,11999,8838,12144,8790,12325,8684,12376,8553,12468,8484],   // 群馬県
+    [11,12949,9368,13013,9441,13105,9632,13103,9742,12737,9768,12415,9643,12341,9685,12174,9624,12162,9551,12431,9382,12494,9250],   // 埼玉県
+    [17,13908,9785,13604,9954,13518,10344,13322,10398,13132,10617,13012,10556,13107,10521,13105,10274,13036,10202,13295,9953,13199,9852,13103,9888,13103,9742,13105,9632,13013,9441,13316,9666,13659,9632],   // 千葉県
+    [12,13103,9888,13023,9867,13040,10009,12830,9906,12771,9923,12778,10031,12727,9964,12502,9866,12341,9685,12415,9643,12737,9768,13103,9742],   // 東京都
+    [19,13040,10009,12923,10066,12928,10223,13007,10271,12958,10380,12902,10386,12844,10213,12739,10202,12552,10257,12480,10403,12382,10315,12393,10139,12323,10139,12477,10006,12502,9866,12727,9964,12778,10031,12771,9923,12830,9906],   // 神奈川県
+    [32,11283,8545,11793,8337,12040,8142,12289,7693,12748,7369,12848,6975,12971,7026,12978,7133,13107,7220,13057,7302,12953,7333,12903,7611,12990,7700,12838,7896,12852,8014,12556,8102,12530,8295,12594,8381,12577,8575,12468,8484,12376,8553,12325,8684,12144,8790,12134,8685,11999,8505,11891,8543,11808,8670,11630,8713,11586,8623,11488,8601,11378,8746,11348,8608,8,11766,7701,11872,7554,11795,7542,11799,7430,12011,7197,11949,7457,12060,7485,12000,7614],   // 新潟県
+    [17,10822,8564,10790,8684,11027,8763,11131,8598,11283,8545,11348,8608,11378,8746,11368,8931,11243,9143,11009,9068,10904,9088,10752,9247,10734,9194,10665,9178,10602,9228,10605,8801,10700,8595],   // 富山県
+    [17,10160,9235,10325,9088,10592,8650,10519,8370,10583,8162,11069,8014,10972,8228,10699,8347,10684,8451,10824,8422,10822,8564,10700,8595,10605,8801,10602,9228,10637,9285,10560,9446,10238,9354],   // 石川県
+    [22,9555,9977,9843,9986,9993,9755,10033,9859,9947,9520,10160,9235,10238,9354,10560,9446,10542,9577,10626,9670,10598,9729,10368,9781,10249,9754,10185,9875,10080,9857,10086,9962,9960,10040,9921,10018,9877,10139,9769,10183,9587,10147,9530,10068],   // 福井県
+    [15,12174,9624,12341,9685,12502,9866,12477,10006,12323,10139,12159,10170,12034,10103,12005,10326,11943,10361,11872,10228,11785,10217,11753,9893,11740,9734,11886,9563,12099,9666],   // 山梨県
+    [33,12144,8790,11999,8838,11899,9053,11949,9120,12092,9120,12056,9367,12162,9551,12174,9624,12099,9666,11886,9563,11740,9734,11753,9893,11686,10163,11437,10326,11251,10332,11229,10250,11275,10136,11259,10025,11145,9787,11047,9719,11253,9489,11222,9403,11291,9205,11243,9143,11368,8931,11378,8746,11488,8601,11586,8623,11630,8713,11808,8670,11891,8543,11999,8505,12134,8685],   // 長野県
+    [32,11243,9143,11291,9205,11222,9403,11253,9489,11047,9719,11145,9787,11259,10025,11275,10136,11229,10250,11127,10304,11023,10253,10922,10278,10748,10136,10592,10173,10521,10382,10404,10291,10299,10318,10298,10068,10185,9875,10249,9754,10368,9781,10598,9729,10626,9670,10542,9577,10560,9446,10637,9285,10602,9228,10665,9178,10734,9194,10752,9247,10904,9088,11009,9068],   // 岐阜県
+    [27,12480,10403,12518,10650,12399,10871,12270,10925,12199,10829,12211,10541,12329,10490,12158,10381,11881,10616,11769,10808,11783,10926,11568,10854,11164,10849,11181,10711,11286,10641,11437,10326,11686,10163,11753,9893,11785,10217,11872,10228,11943,10361,12005,10326,12034,10103,12159,10170,12323,10139,12393,10139,12382,10315],   // 静岡県
+    [24,11164,10849,10799,10942,10845,10856,11031,10831,11046,10747,10800,10737,10769,10596,10717,10744,10763,10824,10715,10810,10642,10625,10693,10431,10585,10494,10521,10382,10592,10173,10748,10136,10922,10278,11023,10253,11127,10304,11229,10250,11251,10332,11437,10326,11286,10641,11181,10711],   // 愛知県
+    [29,10585,10494,10510,10536,10397,10840,10422,10918,10718,11086,10701,11253,10619,11267,10661,11213,10548,11186,10249,11336,10153,11445,10198,11549,10061,11629,9972,11834,9853,11682,9991,11516,10056,11509,10034,11127,10147,11048,10025,10958,10006,10805,9979,10747,10068,10649,10171,10657,10285,10594,10335,10389,10299,10318,10404,10291,10521,10382],   // 三重県
+    [16,10185,9875,10298,10068,10299,10318,10335,10389,10285,10594,10171,10657,10068,10649,9979,10747,9862,10640,9837,10257,9769,10183,9877,10139,9921,10018,9960,10040,10086,9962,10080,9857],   // 滋賀県
+    [25,9057,9862,9351,9748,9320,9975,9426,10073,9555,9977,9530,10068,9587,10147,9769,10183,9837,10257,9862,10640,9979,10747,10006,10805,9841,10821,9739,10761,9639,10574,9603,10611,9462,10523,9474,10413,9330,10350,9291,10276,9108,10218,9111,10141,9204,10125,9203,10018,9095,10008],   // 京都府
+    [12,9237,11221,9469,11036,9502,10828,9523,10617,9462,10523,9603,10611,9639,10574,9739,10761,9671,10967,9715,11072,9691,11149,9320,11246],   // 大阪府
+    [23,8654,9920,8793,9848,9057,9862,9095,10008,9203,10018,9204,10125,9111,10141,9108,10218,9291,10276,9330,10350,9474,10413,9462,10523,9523,10617,9502,10828,9205,10895,8961,10754,8756,10733,8605,10811,8572,10519,8677,10380,8679,10291,8733,10295,8772,10232,5,8890,11232,9190,10929,9089,11101,9134,11250,8948,11329],   // 兵庫県
+    [16,10006,10805,10025,10958,10147,11048,10034,11127,10056,11509,9991,11516,9853,11682,9803,11641,9655,11645,9607,11456,9741,11308,9691,11149,9715,11072,9671,10967,9739,10761,9841,10821],   // 奈良県
+    [13,9972,11834,9782,12087,9499,11946,9215,11640,9321,11371,9237,11221,9320,11246,9691,11149,9741,11308,9607,11456,9655,11645,9803,11641,9853,11682],   // 和歌山県
+    [20,7758,9984,7873,10066,8019,9987,8387,10001,8654,9920,8772,10232,8733,10295,8679,10291,8500,10359,8450,10260,8348,10195,8216,10281,8029,10199,7955,10343,7763,10470,7653,10453,7683,10315,7792,10238,7813,10104,7712,10004],   // 鳥取県
+    [22,6478,10848,6626,10806,7257,10226,7255,10079,7623,9919,7799,9943,7758,9984,7712,10004,7813,10104,7792,10238,7683,10315,7653,10453,7431,10447,7260,10626,7281,10682,6941,10737,6857,10815,6781,11063,6697,11214,6564,11214,6553,11104,6481,11073,4,7701,9304,7786,9178,7858,9263,7813,9362],   // 島根県
+    [22,8605,10811,8527,10792,8584,10822,8478,10923,8307,10933,8396,10939,8307,11069,8192,11077,8135,10993,7930,11096,7972,11037,7908,11048,7763,10470,7955,10343,8029,10199,8216,10281,8348,10195,8450,10260,8500,10359,8679,10291,8677,10380,8572,10519],   // 岡山県
+    [15,7908,11048,7700,11240,7625,11131,7271,11321,7051,11155,6935,11331,6843,11272,6781,11063,6857,10815,6941,10737,7281,10682,7260,10626,7431,10447,7653,10453,7763,10470],   // 広島県
+    [14,6935,11331,6786,11743,6821,11648,6531,11464,5834,11582,5889,11101,6267,11096,6478,10848,6481,11073,6553,11104,6564,11214,6697,11214,6781,11063,6843,11272],   // 山口県
+    [18,8717,11312,8882,11281,8844,11511,8927,11583,8881,11667,8966,11686,8598,11990,8512,11969,8487,11864,8407,11841,8373,11710,8283,11735,8074,11665,8084,11523,8220,11428,8346,11446,8498,11363,8689,11363],   // 徳島県
+    [12,8028,11497,8072,11353,8001,11261,8117,11289,8308,11145,8475,11129,8717,11312,8689,11363,8498,11363,8346,11446,8220,11428,8084,11523,3,8489,11041,8656,10966,8639,11090],   // 香川県
+    [19,7258,12611,7050,12501,7060,12317,7184,12294,7081,12076,6749,12171,7288,11805,7467,11398,7652,11587,8028,11497,8084,11523,8074,11665,7694,11749,7552,12045,7395,12076,7454,12204,7295,12397,7241,12367,7287,12558],   // 愛媛県
+    [26,8598,11990,8501,12284,8298,12027,8148,11983,7786,12156,7732,12361,7551,12533,7514,12706,7572,12800,7481,12742,7248,12768,7314,12611,7258,12611,7287,12558,7241,12367,7295,12397,7454,12204,7395,12076,7552,12045,7694,11749,8074,11665,8283,11735,8373,11710,8407,11841,8487,11864,8512,11969],   // 高知県
+    [28,5152,12063,5258,11986,5198,11947,5291,11855,5357,11946,5439,11916,5445,11851,5361,11831,5435,11843,5518,11665,5683,11583,5848,11631,5937,11554,5901,11704,5997,11885,6094,11908,6052,12025,5916,12025,5839,12095,5798,12439,5677,12380,5470,12540,5405,12378,5431,12284,5553,12183,5549,12106,5458,12134,5332,12052],   // 福岡県
+    [16,4972,12189,5004,11968,5152,12063,5332,12052,5458,12134,5549,12106,5553,12183,5431,12284,5405,12378,5318,12332,5226,12399,5288,12577,5171,12547,5062,12452,5066,12388,4928,12252],   // 佐賀県
+    [26,5288,12577,5208,12644,5397,12664,5399,12853,5257,12927,5226,12837,5290,12768,5198,12726,4912,12952,5008,12796,4830,12594,4865,12426,4980,12541,4956,12645,5125,12675,5079,12505,4917,12455,4888,12358,4853,12419,4760,12295,4793,12139,4972,12189,4928,12252,5066,12388,5062,12452,5171,12547,6,3990,12906,4031,12745,4159,12721,4234,12873,4135,12874,4130,12949,5,4297,12573,4401,12354,4393,12532,4456,12553,4366,12703,3,4591,12341,4763,12110,4712,12275,4,4451,11374,4481,11191,4591,11227,4514,11420,4,4499,11165,4575,10872,4689,10820,4638,11182],   // 長崎県
+    [18,5401,13359,5663,12872,5485,12899,5629,12809,5470,12540,5677,12380,5798,12439,5924,12487,5913,12360,6005,12355,6194,12698,6128,12727,5935,13033,6003,13207,5993,13365,5699,13430,5600,13357,5466,13407,3,5295,13084,5502,13009,5416,13145,7,5089,13278,5175,13214,5106,13187,5125,12987,5252,12974,5287,13182,5152,13321],   // 熊本県
+    [25,6094,11908,6229,11946,6353,11844,6489,11879,6503,12111,6341,12157,6344,12247,6662,12254,6586,12393,6737,12429,6662,12537,6809,12587,6637,12789,6547,12698,6494,12755,6358,12777,6318,12705,6194,12698,6005,12355,5913,12360,5924,12487,5798,12439,5839,12095,5916,12025,6052,12025],   // 大分県
+    [20,6637,12789,6483,12985,6527,13029,6411,13217,6205,14148,6053,14049,6082,13934,5970,13883,5842,13730,5829,13633,5699,13430,5993,13365,6003,13207,5935,13033,6128,12727,6194,12698,6318,12705,6358,12777,6494,12755,6547,12698],   // 宮崎県
+    [29,6053,14049,5943,14157,6038,14241,5655,14517,5766,14176,5685,13975,5601,13934,5679,13901,5728,13961,5778,13869,5678,13795,5540,14067,5657,14249,5640,14334,5302,14274,5219,14112,5307,14139,5396,13913,5261,13730,5313,13701,5268,13427,5401,13359,5466,13407,5600,13357,5699,13430,5829,13633,5842,13730,5970,13883,6082,13934,5,5427,15126,5526,15052,5668,15146,5611,15268,5516,15295,4,5810,15059,5981,14680,5914,15120,5827,15177,4,4216,16396,4286,16326,4337,16447,4294,16525,9,4431,15970,4533,15965,4527,15892,4820,15738,4835,15781,4858,15711,4897,15776,4675,15929,4618,16101],   // 鹿児島県
+    [4,2369,17921,2451,17799,2584,17850,2535,17959,4,2472,17874,2581,17855,2676,17719,2581,17965,3,2774,17800,2777,17666,2933,17806,14,3210,17529,3293,17411,3280,17290,3472,17156,3406,17026,3551,17076,3711,16834,3773,16907,3701,17087,3374,17295,3440,17411,3366,17404,3340,17581,3223,17636],   // 沖縄県
+  ],
+};
+// @@MAP_END@@
+// 陸は草色。黒い線は引かず、県と県の境目だけ濃い緑の線（2026-12-20 ユーザー指定。前は 7 色で塗り分け、輪郭は黒）
+// クリアした県は土色（黄土色と茶色の間）、目標の手数以下でクリアした県（コンプリート）は緑（2026-12-21 ユーザー指定）
+const MAP_LAND = '#7cc04a', MAP_SIDE = '#4f8a2e', MAP_BORDER = '#2c5e1c';
+const MAP_SOIL = '#b8874a', MAP_SOIL_SIDE = '#7f5a2c', MAP_SOIL_BORDER = '#5a3c1c';
+// 見え方：南の上空から北を見下ろす遠近法（奥＝北ほど小さい）。MAP_PITCH は真上から傾けた角度、MAP_DIST はカメラまでの距離（地図の大きさの何倍か）
+const MAP_PITCH = 50 * Math.PI / 180, MAP_DIST = 1.5, MAP_THICK = 0.012;   // 板の厚み（地図の大きさに対して）
+let mapRings = null;
+function mapDecode() {
+  return JAPAN_MAP.shape.map(a => {
+    const rings = [];
+    for (let k = 0; k < a.length;) { const n = a[k++], r = []; for (let t = 0; t < n; t++, k += 2) r.push([a[k], a[k + 1]]); rings.push(r); }
+    return rings;
+  });
+}
+const shade = (hex, f) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * f).toString(16).padStart(2, '0')).join('');
+// 海と陸に共通の青海波。透明な別キャンバスで手前の列に隠れる弧だけを消す。
+function drawSeaWaves(g, W, H) {
+  if (W <= 0 || H <= 0) return;
+  const tile = document.createElement('canvas');
+  tile.width = g.canvas.width;
+  tile.height = g.canvas.height;
+  const waves = tile.getContext('2d');
+  const r = W / 20, height = r * .82;
+  waves.scale(tile.width * r / W, tile.height * height / H);
+  waves.strokeStyle = '#102d59';
+  waves.lineWidth = .065;
+  for (let row = 0; row <= 2 * H / height + 2; row++) {
+    const y = row / 2;
+    for (let x = row % 2 - 2; x <= W / r + 1; x += 2) {
+      waves.beginPath();
+      waves.arc(x, y, 1, Math.PI, 2 * Math.PI);
+      waves.globalCompositeOperation = 'destination-out';
+      waves.fill();
+      waves.globalCompositeOperation = 'source-over';
+      for (const radius of [.78, .56, .34]) {
+        waves.moveTo(x - radius, y);
+        waves.arc(x, y, radius, Math.PI, 2 * Math.PI);
+      }
+      waves.stroke();
+    }
+  }
+  g.save();
+  g.resetTransform();
+  g.globalAlpha = .10;
+  g.drawImage(tile, 0, 0);
+  g.restore();
+}
+function drawJapan() {
+  mapRings ||= mapDecode();
+  const cv = document.getElementById('japanCv'), m = shownMoves();
+  // 大きさはいつも日本全体で決める（クリアした県が増えても位置が変わらない）
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const rs of mapRings) for (const r of rs) for (const [x, y] of r) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, size = Math.max(x1 - x0, y1 - y0), D = size * MAP_DIST, TH = size * MAP_THICK;
+  const sn = Math.sin(MAP_PITCH), cs = Math.cos(MAP_PITCH);
+  // 地図の点（x 東、y 南、z 上）→ 画面（遠近法）。上の面は z = 0、板の底は z = -TH
+  const proj = (x, y, z) => { const X = x - cx, Y = y - cy, d = D - (Y * sn + z * cs); return [X / d, (Y * cs - z * sn) / d]; };
+  let u0 = Infinity, v0 = Infinity, u1 = -Infinity, v1 = -Infinity;
+  for (const rs of mapRings) for (const r of rs) for (const [x, y] of r) for (const z of [0, -TH]) {
+    const [u, v] = proj(x, y, z); u0 = Math.min(u0, u); u1 = Math.max(u1, u); v0 = Math.min(v0, v); v1 = Math.max(v1, v);
+  }
+  const W = cv.clientWidth || 300, pad = Math.round(W * 0.04), s = (W - 2 * pad) / (u1 - u0);
+  const H = Math.ceil((v1 - v0) * s + 2 * pad);
+  const dpr = (window.devicePixelRatio || 1) * (cv.currentCSSZoom || 1);   // PC ではダイアログが 1.5 倍（zoom）なので、その分も細かく描く
+  cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.height = H + 'px';
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  g.lineJoin = 'round';
+  const P = (x, y, z = 0) => { const [u, v] = proj(x, y, z); return [pad + (u - u0) * s, pad + (v - v0) * s]; };
+  const done = LEVELS.map(lv => lv.name in m), green = LEVELS.map(lv => isBest(lv.name, m));
+  const n = done.filter(Boolean).length;
+  document.getElementById('japanEmpty').style.display = n ? 'none' : '';
+  const t = document.getElementById('japanTitle');
+  setDotLabel(t, '日本'); t.querySelectorAll('.cnt').forEach(e => e.remove());
+  const cnt = document.createElement('span'); cnt.className = 'cnt'; cnt.textContent = ` ${n}/${LEVELS.length}`; t.appendChild(cnt);
+  t.setAttribute('aria-label', `日本 ${n}/${LEVELS.length}`);
+  // 奥（北）の県から描く。手前の県の側面が、奥の県の上に重なる
+  const maxY = mapRings.map(rs => Math.max(...rs.flat().map(p => p[1])));
+  const order = LEVELS.map((_, i) => i).filter(i => done[i]).sort((a, b) => maxY[a] - maxY[b]);
+  const path = (r, z) => { g.beginPath(); r.forEach(([x, y], k) => { const [px, py] = P(x, y, z); k ? g.lineTo(px, py) : g.moveTo(px, py); }); g.closePath(); };
+  // どの県も同じ高さの板なので、先に全部の側面、あとから全部の上の面を描く（上の面どうしは重ならない）。
+  // 県ごとに側面と上をまとめて描くと、手前の県の側面が奥の県の上の面にかぶる（新潟の側面が福島の上に出ていた）
+  for (const i of order) {
+    // 側面：輪郭の各辺を板の底まで伸ばした四角（奥の辺は上の面に隠れる）。同じ色の線で継ぎ目を消す
+    g.fillStyle = g.strokeStyle = green[i] ? MAP_SIDE : MAP_SOIL_SIDE; g.lineWidth = 1;
+    for (const r of mapRings[i]) {
+      path(r, -TH); g.fill(); g.stroke();
+      for (let k = 0; k < r.length; k++) {
+        const a = r[k], b = r[(k + 1) % r.length], [ax, ay] = P(...a), [bx, by] = P(...b), [cx2, cy2] = P(b[0], b[1], -TH), [dx2, dy2] = P(a[0], a[1], -TH);
+        g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.lineTo(cx2, cy2); g.lineTo(dx2, dy2); g.closePath(); g.fill(); g.stroke();
+      }
+    }
+  }
+  for (const i of order) {
+    // 上の面（隣の県とのすき間が出ないよう、同じ色の線で少し太らせる）
+    g.fillStyle = g.strokeStyle = green[i] ? MAP_LAND : MAP_SOIL; g.lineWidth = 1;
+    for (const r of mapRings[i]) { path(r, 0); g.fill(); g.stroke(); }
+  }
+  drawSeaWaves(g, W, H);
+  // 県と県の境目：クリアした 2 県が共有する辺だけ、濃い緑の線（境目は 2 県で同じ点なので、辺の両端で見分ける）
+  const edges = new Map();
+  for (const i of order) for (const r of mapRings[i]) for (let k = 0; k < r.length; k++) {
+    const a = r[k], b = r[(k + 1) % r.length], key = a[0] < b[0] || (a[0] === b[0] && a[1] < b[1]) ? a + ',' + b : b + ',' + a;
+    edges.set(key, [...(edges.get(key) || []), i]);
+  }
+  // 線の色：緑の県どうしは濃い緑、土色の県がからむ境目は こげ茶
+  g.lineWidth = Math.max(1, W / 600); g.lineCap = 'round';
+  for (const col of [MAP_BORDER, MAP_SOIL_BORDER]) {
+    g.strokeStyle = col; g.beginPath();
+    for (const [key, ids] of edges) {
+      if (ids.length < 2 || (ids.every(i => green[i]) ? MAP_BORDER : MAP_SOIL_BORDER) !== col) continue;
+      const [ax, ay, bx, by] = key.split(',').map(Number), [px, py] = P(ax, ay), [qx, qy] = P(bx, by);
+      g.moveTo(px, py); g.lineTo(qx, qy);
+    }
+    g.stroke();
+  }
+  drawMapDecor(g, W, H);
+}
+// ---- 地図の飾り：昔の絵のような横長の雲（左上と右下）。左上の雲の上に、国生みの二神 ----
+// 大きさは地図の幅 W に対する割合（u = W / 100）。
+
+// 瑞雲。奥から手前に金色を明るくし、水平な霞の間に巻き雲を重ねる。
+// 円弧と直線で構成し、横方向を一律に6%伸ばして全ての弧の縦横比を揃える。
+function drawZuiun(g, x, y, w, mirrored = false) {
+  g.save();
+  g.translate(mirrored ? x + w : x, y - w * 170 / 690);
+  g.scale((mirrored ? -1 : 1) * 1.06 * w / 690, w / 690);
+  g.strokeStyle = '#fff5d7';
+  g.lineWidth = 4.4;
+  g.lineCap = g.lineJoin = 'round';
+  function layer(color, outline, curl) {
+    const shape = new Path2D(outline);
+    g.fillStyle = color;
+    g.fill(shape);
+    // 外周と巻きを一度に描き、接点の重ね描きによる濃淡を防ぐ。
+    g.stroke(new Path2D(outline + ' ' + curl));
+  }
+  layer('#bd8c36',
+    'M60 110 A26 26 0 0 1 60 58 H108 A30 30 0 0 1 138 28 H140.623 A30 30 0 0 1 166 14 H330 A32 32 0 0 1 378 16 A29 29 0 0 1 423 37 H506 A23 23 0 0 1 529 14 H550 A35 35 0 0 1 584.48 43 A27 27 0 0 1 607 66 H626 A22 22 0 0 1 626 110Z',
+    'M108 58 H192 A16 16 0 0 0 192 26 H166 A10 10 0 0 0 166 46 H181 M506 37 A27 27 0 0 0 533 64 H550 A15 15 0 0 0 550 34 H531 M607 66 H589');
+  layer('#e3b452',
+    'M28 133 A27 27 0 0 1 28 79 A33 33 0 0 1 60.016 54 H74 A22 22 0 0 1 96 76 A24.13 24.13 0 0 1 140 87 H236 A28 28 0 0 1 276 74 A36 36 0 0 1 312 38 H321 A42 42 0 0 1 362.23 72 A25 25 0 0 1 401 78 H469 A25 25 0 0 1 518 85 A23.2 23.2 0 0 1 558 101 H601 A16 16 0 0 1 601 133 H418 A22 22 0 0 1 396 155 H374 A30 30 0 0 1 347.467 139 H174 A36 36 0 0 1 119 133Z',
+    'M96 76 A29 29 0 0 1 67 105 H60.016 A18 18 0 0 1 60.016 69 H72 M140 87 A24.13 24.13 0 0 1 116 113.63 H111 M276 74 A28 28 0 0 0 304 102 H321 A22 22 0 0 0 321 58 H305 A12 12 0 0 0 305 82 H319 M418 133 A24 24 0 0 0 394 109 H379 A13 13 0 0 0 379 135 H394 M469 78 A25 25 0 0 0 493 110 H519');
+  layer('#f6d481',
+    'M163 148 A18 18 0 0 1 163 112 H191 A17 17 0 0 1 208 95 H223 A25 25 0 0 1 245.625 109.366 A17 17 0 0 1 274 122 H338 A18 18 0 0 1 338 158 H226 A33 33 0 0 1 170 148Z',
+    'M191 112 A19 19 0 0 0 210 131 H223 A11 11 0 0 0 223 109 H215 M274 122 A17 17 0 0 1 257 139 H252');
+  g.restore();
+}
+// 国生みの二神。オフラインでも同じ絵を表示できるように埋め込む。
+// 元の絵は _work/izaB01.png（2026-12-23 ユーザー指定）。_work/tools/make_gods32.py で 32 色（透明を含む）のドット絵にしたもの。
+const godsArt = new Image();   // 256×242
+godsArt.onload = () => { if (japanBox.classList.contains('show')) drawJapan(); };
+godsArt.src = 'data:image/png;base64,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';
+function drawMapDecor(g, W, H) {
+  const u = W / 100, bottom = H * .25 + 9 * u, left = 5.5 * u;   // left：左上の雲の左端（2 人も一緒に動く）
+  drawZuiun(g, left, bottom, 32.4 * u);
+  drawZuiun(g, 48.7 * u, H - 6 * u, 61.6 * u, true);   // 右下は大きく、右端から少しはみ出す（2026-12-23 ユーザー指定）
+  if (!godsArt.naturalWidth) return;
+  // 高さは 16u（2026-12-23 ユーザー指定で 1.2 倍に）。アンチエイリアスをかけて、なめらかに拡大・縮小する
+  const base = bottom - 6.4 * u, dpr = g.getTransform().a, snap = v => Math.round(v * dpr) / dpr;
+  const h = snap(16 * u), w = h * godsArt.naturalWidth / godsArt.naturalHeight;
+  let im = godsArt;
+  if (h * dpr > im.naturalHeight) {   // 原寸より大きく出す画面では、4 倍にくっきり拡大してから縮める（ぼやけないように）
+    im = document.createElement('canvas'); im.width = godsArt.naturalWidth * 4; im.height = godsArt.naturalHeight * 4;
+    const b = im.getContext('2d'); b.imageSmoothingEnabled = false; b.drawImage(godsArt, 0, 0, im.width, im.height);
+  }
+  g.save();
+  g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(im, snap(left + 13.7 * u - w / 2), snap(base - h), w, h);
+  g.restore();
+}
+const japanBox = document.getElementById('japan');
+function openJapan() {
+  japanBox.classList.add('show');
+  drawJapan();
+  document.addEventListener('keydown', japanKey);
+  document.getElementById('japanClose').focus();
+}
+function closeJapan() {
+  japanBox.classList.remove('show');
+  document.removeEventListener('keydown', japanKey);
+  document.getElementById('japanBtn').focus();
+}
+function japanKey(e) { if (e.key === 'Escape') { e.preventDefault(); closeJapan(); } }
+setDotLabel(document.getElementById('japanBtn'), '日本');
+document.getElementById('japanBtn').onclick = openJapan;
+document.getElementById('japanClose').onclick = closeJapan;
+japanBox.onclick = e => { if (e.target === japanBox) closeJapan(); };
+addEventListener('resize', () => { if (japanBox.classList.contains('show')) drawJapan(); });
+
+// 一覧の1行に出す小さな表（県選択の表と同じ並び：縦 7 マスずつ、県番号の順）
+const MINI_CELL = 5, MINI_GAP = 1;
+function miniMap(m) {
+  const dpr = window.devicePixelRatio || 1, s = MINI_CELL + MINI_GAP;
+  const w = SEL_COLS * s - MINI_GAP, h = SEL_ROWS * s - MINI_GAP, c = document.createElement('canvas');
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); c.style.width = w + 'px'; c.style.height = h + 'px';
+  const g = c.getContext('2d'); g.scale(dpr, dpr);
+  for (let r = 0; r < SEL_ROWS; r++) for (let ci = 0; ci < SEL_COLS; ci++) { const ch = selCell(r, ci); if (!ch) continue;
+    // 目標より少なく解いた字は黄色、目標ちょうどで解いた字（最善手）は青、クリアした字はグレー、まだの字は薄いグレー
+    // （2026-12-14 ユーザー指定。前は最善手を緑 #46a81a、目標より少ないのも同じ緑。黄はオレンジ寄り、青は水色寄り。#f2c230→#f4ae2a→#f59b20、#3f86d6→#4aa8e8→#55c0f0）
+    g.fillStyle = isSuper(ch, m) ? '#f59b20' : isBest(ch, m) ? '#55c0f0' : ch in m ? '#8c8c8c' : '#dcdcdc';
+    g.fillRect(ci * s, r * s, MINI_CELL, MINI_CELL);
+  }
+  return c;
+}
+
+const playersBox = document.getElementById('players');
+let playersList = null;   // 最後に取ってきた一覧
+function renderPlayersMe(msg) {
+  const box = document.getElementById('playersMe'), me = meGet();
+  box.innerHTML = '';
+  if (me) {
+    box.textContent = (IS_JA ? `あなたの名前：${me.name}` : `Your name: ${me.name}`) + (msg ? '\n' + msg : '');
+    return;
+  }
+  box.textContent = (IS_JA ? '名前を登録すると、あなたの画面もほかの人が見られるようになります。' : 'Join to let other players see your screen.') + (msg ? '\n' + msg : '');
+  const b = document.createElement('button'); b.className = 'pix'; b.textContent = 'Join';
+  b.onclick = () => askName('');
+  box.appendChild(b);
+}
+function renderPlayersList(note) {
+  const list = document.getElementById('playersList');
+  list.innerHTML = '';
+  if (note || !playersList || !playersList.length) {
+    const d = document.createElement('div'); d.className = 'note';
+    d.textContent = note || (IS_JA ? 'まだだれもいません' : 'No players yet');
+    list.appendChild(d); return;
+  }
+  const me = meGet(), myKey = me ? nameKey(me.name) : null;
+  playersList.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.className = 'playerRow' + (myKey && nameKey(p.name) === myKey ? ' me' : '');
+    const rk = document.createElement('span'); rk.className = 'rk pix'; rk.textContent = i + 1;
+    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = p.name;
+    const sc = document.createElement('span'); sc.className = 'sc pix'; sc.textContent = p.score;
+    b.append(rk, miniMap(p.moves), nm, sc);
+    b.setAttribute('aria-label', `${i + 1}. ${p.name} ${p.score}`);
+    b.onclick = () => openView(p);
+    list.appendChild(b);
+  });
+}
+// 一覧を取ってくる。点数はこのゲームの目標の手数で計算し直して並べる（同じ点なら先に届いた人が上）
+function fetchPlayers() {
+  return api('/api/players').then(r => {
+    playersList = (r.players || []).map(p => {
+      const moves = {}; for (const ch in p.moves || {}) if (ch in OPTIMAL) moves[ch] = p.moves[ch];
+      return { name: p.name, moves, at: p.at || 0, score: totalScore(moves) };
+    }).sort((a, b) => b.score - a.score || a.at - b.at);
+    return playersList;
+  });
+}
+function openPlayers() {
+  renderPlayersMe();
+  renderPlayersList(IS_JA ? '読み込み中…' : 'Loading…');
+  playersBox.classList.add('show');
+  document.addEventListener('keydown', playersKey);
+  document.getElementById('playersClose').focus();
+  // 自分の記録を送ってから一覧を取る（自分の行が新しくなるように）
+  Promise.resolve(sendMoves()).then(fetchPlayers).then(() => renderPlayersList(), () => renderPlayersList(netErr('net')));
+}
+function closePlayers(focusBack = true) {
+  playersBox.classList.remove('show');
+  document.removeEventListener('keydown', playersKey);
+  if (focusBack) playersBtn.focus();
+}
+function playersKey(e) { if (e.key === 'Escape' && !document.getElementById('nameDlg').classList.contains('show') && !document.getElementById('confirm').classList.contains('show')) { e.preventDefault(); closePlayers(); } }
+playersBtn.onclick = openPlayers;
+document.getElementById('playersClose').onclick = () => closePlayers();
+playersBox.onclick = e => { if (e.target === playersBox) closePlayers(); };
+// 選んだ人のトップ画面を見る。Back で自分の画面と一覧に戻る
+function openView(p) {
+  closePlayers(false);
+  viewing = { name: p.name, moves: p.moves };
+  showSelect();
+  document.getElementById('select').scrollTop = 0;
+  document.getElementById('selManual').focus();
+}
+function leaveView() {
+  viewing = null;
+  showSelect();
+  openPlayers();
+}
+
+// 名前の登録：入力 →（同じ名前がいれば注意）→ 確認 → 登録して記録を送る
+const nameDlg = document.getElementById('nameDlg'), nameIn = document.getElementById('nameIn');
+function askName(val) {
+  document.getElementById('nameMsg').textContent = IS_JA ? `名前を入れてください\n（どの言語でも${NAME_MAX}文字まで）` : `Enter your name\n(up to ${NAME_MAX} characters, any language)`;
+  document.getElementById('nameErr').textContent = '';
+  nameIn.value = val;
+  document.getElementById('nameOk').disabled = false;
+  nameDlg.classList.add('show');
+  setTimeout(() => { try { nameIn.focus(); } catch (e) { } }, 50);
+}
+function closeName() { nameDlg.classList.remove('show'); }
+nameIn.addEventListener('input', () => { document.getElementById('nameErr').textContent = nameIn.value && gCount(cleanName(nameIn.value)) > NAME_MAX ? netErr('too-long') : ''; });
+nameIn.addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); document.getElementById('nameOk').click(); }
+  if (e.key === 'Escape') { e.preventDefault(); closeName(); }
+});
+document.getElementById('nameNo').onclick = closeName;
+nameDlg.onclick = e => { if (e.target === nameDlg) closeName(); };
+document.getElementById('nameOk').onclick = async () => {
+  const v = cleanName(nameIn.value), err = nameError(v);
+  if (err) { document.getElementById('nameErr').textContent = netErr(err); return; }
+  document.getElementById('nameOk').disabled = true;
+  let names = [];
+  try { names = (await fetchPlayers()).map(p => p.name); } catch (e) { }
+  closeName();
+  const confirmName = () => askConfirm(IS_JA ? `「${v}」で登録します。\n（登録した名前は以後変更できません）\nよろしいですか？` : `Join as "${v}"?\n(You cannot change the name later)`,
+    () => register(v), { onNo: () => askName(v) });   // No なら名前の入力に戻る
+  if (names.some(n => nameKey(n) === nameKey(v)))
+    askConfirm(IS_JA ? `「${v}」さんは既に登録されています。\nご本人でない場合は別の名前をつけてください。\n\nこの名前で登録しますか？` : `"${v}" is already registered.\nIf that is not you, please choose another name.\n\nUse this name?`,
+      confirmName, { onNo: () => askName(v) });
+  else confirmName();
+};
+async function register(v) {
+  meSet({ name: v });
+  renderPlayersMe(IS_JA ? '送っています…' : 'Sending…');
+  const r = await sendMoves(true);
+  renderPlayersMe(r && r.ok ? (IS_JA ? '登録しました' : 'Joined') : netErr(r && r.error));
+  if (!(r && r.ok)) netDirty(true);   // 送れなかったら、あとでまた送る
+  try { await fetchPlayers(); renderPlayersList(); } catch (e) { }
+}
+
+showSelect();
+</script>
+</body>
+</html>
