@@ -1,0 +1,12 @@
+name = "izanagi-izanami-players"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "izanagi-izanami-players"
+database_id = "00000000-0000-0000-0000-000000000000"   # wrangler d1 create izanagi-izanami-players で出てきた database_id に書きかえる（0 のままは手元で試すとき用）
+
+[vars]
+# ゲームのページ（ここからだけ呼べる）。カンマ区切り
+ALLOW_ORIGINS = "https://daisuqe.github.io,http://localhost:8765"

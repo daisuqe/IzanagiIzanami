@@ -12,9 +12,9 @@ self.addEventListener('install', e => {
 });
 
 self.addEventListener('activate', e => {
-  // 名前の違う古い保存は消す
+  // このゲームの古い保存だけ消す（caches は同じサイトのほかのゲームと共通なので）
   e.waitUntil(caches.keys()
-    .then(keys => Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k))))
+    .then(keys => Promise.all(keys.filter(k => k.startsWith('izanagi-izanami') && k !== CACHE).map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -31,7 +31,8 @@ self.addEventListener('fetch', e => {
       }
       return res;
     })
-    .catch(() => caches.match(isPage ? 'index.html' : req, { ignoreSearch: true })
-      .then(hit => hit || (isPage ? caches.match('./') : undefined))
+    .catch(() => caches.open(CACHE)   // このゲームの保存だけを見る
+      .then(c => c.match(isPage ? 'index.html' : req, { ignoreSearch: true })
+        .then(hit => hit || (isPage ? c.match('./') : undefined)))
       .then(hit => hit || Response.error())));
 });

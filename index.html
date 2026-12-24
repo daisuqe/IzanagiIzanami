@@ -104,7 +104,7 @@
   /* 背景の青海波（グレー）。日本地図の波（drawSeaWaves）と同じ形で、1 枚の絵を繰り返して敷く（2026-12-23 ユーザー指定） */
   #select { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='82' viewBox='0 0 2 .82'><defs><g id='w'><path d='M-1 0A1 1 0 0 1 1 0Z' fill='%23f8f8f8'/><path d='M-1 0A1 1 0 0 1 1 0M-0.78 0A0.78 0.78 0 0 1 0.78 0M-0.56 0A0.56 0.56 0 0 1 0.56 0M-0.34 0A0.34 0.34 0 0 1 0.34 0' fill='none' stroke='%23e2e2e2' stroke-width='.065'/></g></defs><g transform='scale(1 .82)'><use href='%23w' x='0' y='0'/><use href='%23w' x='2' y='0'/><use href='%23w' x='-1' y='0.5'/><use href='%23w' x='1' y='0.5'/><use href='%23w' x='3' y='0.5'/><use href='%23w' x='0' y='1'/><use href='%23w' x='2' y='1'/><use href='%23w' x='-1' y='1.5'/><use href='%23w' x='1' y='1.5'/><use href='%23w' x='3' y='1.5'/><use href='%23w' x='0' y='2'/><use href='%23w' x='2' y='2'/></g></svg>"); background-size: clamp(108px, 26.4vw, 270px) auto; background-position: 50% 0; }
   #select h1 { font-size: 48px; margin: 6px 0 3px; color: #303030; }   /* 上下のすき間を2割詰めた（上 32→26、下 24→19） */
-  /* 県を並べる表（列の数は JS の selShape で決める）。盤と同じ色の角丸で囲む */
+  /* 県を並べる表（行と列の数は JS の bestShape で決める）。盤と同じ色の角丸で囲む */
   #rowGrid { flex: none; display: grid; gap: 2px; padding: 6px; justify-content: center;
     background: #c0c0c0; border-radius: 8px; }   /* 字の裏は盤・GOAL と同じグレー（フレンズの画面だけ薄い青） */
   .pick { flex: none; display: flex; align-items: center; justify-content: center; padding: 1px; background: transparent; }
@@ -173,12 +173,15 @@
     box-shadow: 0 6px 24px rgba(0,0,0,.35); }
   #scoresTotal { margin: 0; font-size: 32px; font-weight: normal; text-align: center; }
   #scoresBonus { margin-top: -8px; font-size: 16px; text-align: center; color: #46a81a; }   /* 行パーフェクトのボーナスの合計（あるときだけ） */
-  #scoresList { columns: 130px; column-gap: 16px; overflow-y: auto; font-size: 16px; }   /* 上から下へ、次の列へと読む */
-  .scoreRow { display: flex; align-items: center; gap: 10px; padding: 4px 4px; break-inside: avoid; }
-  .scoreRow .ch { font-size: 18px; width: 1.2em; }
-  .scoreRow .mv { flex: 1; opacity: .6; }
+  #scoresList { columns: 143px; column-gap: 12px; margin-right: -10px; padding-right: 10px; overflow-y: auto; font-size: 16px; }   /* 上から下へ、次の列へと読む */
+  .scoreRow { display: flex; align-items: center; gap: 7px; padding: 4px 2px; break-inside: avoid; }
+  .scoreRow .ch { flex: none; font-size: 18px; width: 3em; white-space: nowrap; }   /* 県名は横書き。「都・府・県」は付けない（2026-12-24 ユーザー指定） */
+  html[lang="en"] #scoresList { columns: 155px; }
+  html[lang="en"] .scoreRow .ch { font-size: 13px; width: 67px; }
+  html[lang="ko"] .scoreRow .ch { font-size: 14px; width: 57px; }
+  .scoreRow .mv { flex: 1; white-space: nowrap; opacity: .6; }
   .scoreRow .mv.best { opacity: 1; color: #46a81a; }   /* 目標の手数以下で解いた字の手数は緑 */
-  .scoreRow .pt { min-width: 2.5em; text-align: right; }
+  .scoreRow .pt { min-width: 1.4em; text-align: right; }
   .scoreRow.none { opacity: .35; }
   #scoresClose { flex: none; align-self: center; width: 110px; height: 36px; padding: 0; }
   #scoresClose:focus-visible { outline: 3px solid #0a0a0a; outline-offset: 2px; }
@@ -203,12 +206,20 @@
   #manualBox { background: #f4f4f4; border-radius: 12px; padding: 18px; width: min(480px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 14px;
     box-shadow: 0 6px 24px rgba(0,0,0,.35); }
   #manualBox h2 { margin: 0; font-size: 16px; font-weight: normal; text-align: center; }
-  #manualText { margin: 0; padding-left: 1.2em; font-size: 13px; line-height: 1.7; overflow-y: auto; }
+  #manualText { margin: 0 -10px 0 0; padding: 0 10px 0 1.2em; font-size: 13px; line-height: 1.7; overflow-y: auto; }
   #manualText li.fig { list-style: none; margin: 6px 0 8px -1.2em; display: flex; justify-content: center; }
   #manualText li.fig svg { display: block; }
   /* オフラインモードのスライドスイッチ（ヘルプの一番下） */
   #offlineRow { flex: none; display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 13px; }
   #offlineRow[hidden] { display: none; }
+  #help { white-space: pre-line; }
+  /* 言語の選択（オフラインモードの下、ヘルプの一番下。2026-12-25 ユーザー指定） */
+  #langRow { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 13px; }
+  #langSel { height: 30px; padding: 0 6px; border: 1px solid #8a8a8a; border-radius: 6px; background: #fff; color: #0a0a0a; font: inherit; font-size: 16px; }   /* 16px より小さいと iPhone で画面が拡大する */
+  #langSel:focus-visible { outline: 3px solid #0a0a0a; outline-offset: 2px; }
+  html[lang="ko"] .pick .dbgName { font-weight: 600; }
+  html[lang="ko"] #selFoot button { line-height: 23px; }   /* OS の字は行が高いので、日本語と同じ高さに */
+  html[lang="ko"] body { word-break: keep-all; overflow-wrap: anywhere; }   /* 韓国語は単語の途中で折り返さない */
   #offlineSw { position: relative; flex: none; width: 44px; min-width: 0; max-width: 44px; height: 24px; padding: 0; border: none; border-radius: 12px; background: #c0c0c0; cursor: pointer; transition: background .15s; }
   #offlineSw::after { content: ''; position: absolute; left: 3px; top: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: left .15s; }
   #offlineSw[aria-checked="true"] { background: #46a81a; }   /* オンは緑（最善手の手数と同じ緑） */
@@ -275,7 +286,7 @@
     <div id="headMain">
       <div id="top">
         <div id="goalBox"><span class="pix">GOAL</span><canvas id="goal" width="120" height="120"></canvas></div>
-        <div id="help">ブロックを回したい方へドラッグすると、<br>角を中心に90度（続けて180度）回ります。</div>
+        <div id="help" data-en="Drag a block the way you want to turn it.&#10;It turns 90° around a corner (keep going for 180°)." data-ko="블록을 돌리고 싶은 쪽으로 드래그하면&#10;모서리를 중심으로 90도(계속하면 180도) 회전합니다.">ブロックを回したい方へドラッグすると、&#10;角を中心に90度（続けて180度）回ります。</div>
       </div>
     </div>
     <!-- 右上：Menu・行と何字目・手数・Undo を縦に並べる -->
@@ -340,10 +351,10 @@
 </div>
 <div id="manual" role="dialog" aria-modal="true" aria-labelledby="manualTitle">
   <div id="manualBox">
-    <h2 id="manualTitle">遊び方</h2>
+    <h2 id="manualTitle" data-en="How to Play" data-ko="게임 방법">遊び方</h2>
     <ul id="manualText">
-      <li>ブロック 9 個でお題の都道府県を作ります。日本列島を作ったイザナギとイザナミのように、47 都道府県をぜんぶ作りましょう。</li>
-      <li>ブロックを回したい先へドラッグすると、ほかのブロックと接している角を軸に回ります。回して離すと、90° 回ります。そのまま続けて回すと 180° まで回せて、これも 1 手です。</li>
+      <li data-en="Arrange 9 blocks into the shape of the given prefecture. Like Izanagi and Izanami, the gods who created the islands of Japan, try to make all 47 prefectures." data-ko="블록 9개로 주어진 도도부현의 모양을 만듭니다. 일본 열도를 만든 신 이자나기와 이자나미처럼 47개 도도부현을 모두 만들어 보세요.">ブロック 9 個でお題の都道府県を作ります。日本列島を作ったイザナギとイザナミのように、47 都道府県をぜんぶ作りましょう。</li>
+      <li data-en="Drag a block toward where you want it to go, and it turns around a corner that touches another block. Release it to turn 90°. Keep turning to go up to 180°, which still counts as 1 move." data-ko="블록을 돌리고 싶은 쪽으로 드래그하면 다른 블록과 맞닿은 모서리를 축으로 회전합니다. 돌린 뒤 손을 떼면 90° 회전합니다. 계속 돌리면 180°까지 회전하며, 이것도 1수입니다.">ブロックを回したい先へドラッグすると、ほかのブロックと接している角を軸に回ります。回して離すと、90° 回ります。そのまま続けて回すと 180° まで回せて、これも 1 手です。</li>
       <template id="figByArea">
         <!-- 以前の図（指の位置の 45° エリアで回す方式）：右上のブロックを、下の角（青い点）を軸に、時計回りに下へ回す。指は「回り終わったとき辺が接する線（オレンジ）」のある左下の 45° へ -->
         <svg viewBox="0 0 152 152" width="152" height="152">
@@ -371,7 +382,7 @@
           <circle cx="54" cy="54" r="6" fill="#3d5fd6" stroke="#fff" stroke-width="2"/>
         </svg>
       </template>
-      <li>押した所にいちばん近い角が回る軸になります。指をその角のまわりに回した向きと角度で、ブロックが回ります。指を元の位置に戻すと回しません。</li>
+      <li data-en="The corner nearest to where you press becomes the pivot. The block follows the direction and angle of your finger around that corner. Move your finger back to where it started to cancel." data-ko="누른 곳에서 가장 가까운 모서리가 회전축이 됩니다. 그 모서리를 중심으로 손가락을 돌린 방향과 각도만큼 블록이 회전합니다. 손가락을 원래 위치로 되돌리면 회전하지 않습니다.">押した所にいちばん近い角が回る軸になります。指をその角のまわりに回した向きと角度で、ブロックが回ります。指を元の位置に戻すと回しません。</li>
       <li class="fig" aria-hidden="true">
         <!-- 図：押した所（指）にいちばん近い角（青い点）が軸。指をその角のまわりに回すと、ブロックも同じ向きに回る -->
         <svg viewBox="0 0 236 172" width="236" height="172" font-family="system-ui, sans-serif" font-size="12" fill="#0a0a0a">
@@ -402,16 +413,17 @@
           <!-- 軸 -->
           <circle cx="84" cy="84" r="6" fill="#3d5fd6" stroke="#fff" stroke-width="2"/>
           <!-- 説明 -->
-          <line x1="80" y1="90" x2="60" y2="118" stroke="#0a0a0a" stroke-width="1"/><text x="26" y="132">近い角が軸</text>
+          <line x1="80" y1="90" x2="60" y2="118" stroke="#0a0a0a" stroke-width="1"/><text x="82" y="132" text-anchor="end" data-en="Pivot corner" data-ko="회전축">近い角が軸</text>
         </svg>
       </li>
-      <li>回る先にブロックがあるときや、ブロックで島が離れる場合は回りません。</li>
-      <li>GOAL と同じ絵になればクリア。</li>
-      <li>Undo で1手戻し、Menu の Reset で最初の形に戻ります。</li>
-      <li>スコアはクリアすると20点。目標の手数に足りない手数の点数が引かれ、最大10点引かれます。各地方の都道府県を全部最善手でクリアすると10点追加。</li>
-      <li>下のオフラインモードスイッチをオンにすると電波の届かない場所でも遊べます</li>
+      <li data-en="A block cannot turn if another block is in the way, or if the move would split the blocks into separate groups." data-ko="회전할 자리에 다른 블록이 있거나, 블록들이 서로 떨어지게 되는 경우에는 회전하지 않습니다.">回る先にブロックがあるときや、ブロックで島が離れる場合は回りません。</li>
+      <li data-en="Match the GOAL picture to clear the puzzle." data-ko="GOAL과 같은 그림이 되면 클리어입니다.">GOAL と同じ絵になればクリア。</li>
+      <li data-en="Undo takes back 1 move. Reset in the Menu returns to the starting shape." data-ko="Undo로 1수 되돌리고, Menu의 Reset으로 처음 모양으로 돌아갑니다.">Undo で1手戻し、Menu の Reset で最初の形に戻ります。</li>
+      <li data-en="Clearing a puzzle scores 20 points, minus 1 point for each move over the target (up to 10 points). Clear every prefecture in a region within its target to earn 10 bonus points." data-ko="클리어하면 20점입니다. 목표 수를 넘긴 만큼 1수에 1점씩, 최대 10점까지 감점됩니다. 한 지방의 모든 도도부현을 목표 수 이내로 클리어하면 10점이 추가됩니다.">スコアはクリアすると20点。目標の手数に足りない手数の点数が引かれ、最大10点引かれます。各地方の都道府県を全部最善手でクリアすると10点追加。</li>
+      <li data-en="Turn on the Offline Mode switch below to play without an internet connection." data-ko="아래의 오프라인 모드 스위치를 켜면 인터넷이 연결되지 않은 곳에서도 플레이할 수 있습니다.">下のオフラインモードスイッチをオンにすると電波の届かない場所でも遊べます</li>
     </ul>
-    <div id="offlineRow" hidden><span id="offlineLabel">オフラインモード：</span><button id="offlineSw" role="switch" aria-checked="false" aria-labelledby="offlineLabel"></button></div>
+    <div id="offlineRow" hidden><span id="offlineLabel" data-en="Offline Mode:" data-ko="오프라인 모드:">オフラインモード：</span><button id="offlineSw" role="switch" aria-checked="false" aria-labelledby="offlineLabel"></button></div>
+    <div id="langRow"><label for="langSel">Language：</label><select id="langSel"><option value="ja" lang="ja">日本語</option><option value="en" lang="en">English</option><option value="ko" lang="ko">한국어</option></select></div>
     <button id="manualClose" class="pix">Close</button>
   </div>
 </div>
@@ -431,6 +443,15 @@
 
 <script>
 'use strict';
+// ---- 言語（日本語・英語・韓国語。2026-12-25 ユーザー指定） ----
+// ヘルプで選んだ言語があればそれ、なければ OS（ブラウザ）の言語。ほかの言語は英語、わからないときは日本語
+const LANG_KEY = 'izanagi.lang', LANGS = ['ja', 'en', 'ko'];
+function osLang() {
+  const l = String((navigator.languages && navigator.languages[0]) || navigator.language || 'ja').toLowerCase().split('-')[0];
+  return LANGS.includes(l) ? l : 'en';
+}
+let LANG = (() => { try { const v = localStorage.getItem(LANG_KEY); if (LANGS.includes(v)) return v; } catch (e) { } return osLang(); })();
+const L = (ja, en, ko) => LANG === 'ja' ? ja : LANG === 'ko' ? ko : en;   // 今の言語の文を選ぶ
 // ---- 定数 ----
 // 答えはひらがな：文字の部分は明るめの紺、ほかは白
 const KANA_PAL = { fill: ['#ffffff', '#0a0a0a'], edge: 'rgba(0,0,0,.14)' };   // 文字の部分は画面の文字と同じ黒に近いグレー
@@ -495,6 +516,10 @@ const KANA = {
 };
 const PREF_FULL = {'北海道': '北海道', '青森': '青森県', '岩手': '岩手県', '宮城': '宮城県', '秋田': '秋田県', '山形': '山形県', '福島': '福島県', '茨城': '茨城県', '栃木': '栃木県', '群馬': '群馬県', '埼玉': '埼玉県', '千葉': '千葉県', '東京': '東京都', '神奈川': '神奈川県', '新潟': '新潟県', '富山': '富山県', '石川': '石川県', '福井': '福井県', '山梨': '山梨県', '長野': '長野県', '岐阜': '岐阜県', '静岡': '静岡県', '愛知': '愛知県', '三重': '三重県', '滋賀': '滋賀県', '京都': '京都府', '大阪': '大阪府', '兵庫': '兵庫県', '奈良': '奈良県', '和歌山': '和歌山県', '鳥取': '鳥取県', '島根': '島根県', '岡山': '岡山県', '広島': '広島県', '山口': '山口県', '徳島': '徳島県', '香川': '香川県', '愛媛': '愛媛県', '高知': '高知県', '福岡': '福岡県', '佐賀': '佐賀県', '長崎': '長崎県', '熊本': '熊本県', '大分': '大分県', '宮崎': '宮崎県', '鹿児島': '鹿児島県', '沖縄': '沖縄県'};   // 画面に出す名前
 const PREF_READ = {'北海道': 'ほっかいどう', '青森': 'あおもり', '岩手': 'いわて', '宮城': 'みやぎ', '秋田': 'あきた', '山形': 'やまがた', '福島': 'ふくしま', '茨城': 'いばらき', '栃木': 'とちぎ', '群馬': 'ぐんま', '埼玉': 'さいたま', '千葉': 'ちば', '東京': 'とうきょう', '神奈川': 'かながわ', '新潟': 'にいがた', '富山': 'とやま', '石川': 'いしかわ', '福井': 'ふくい', '山梨': 'やまなし', '長野': 'ながの', '岐阜': 'ぎふ', '静岡': 'しずおか', '愛知': 'あいち', '三重': 'みえ', '滋賀': 'しが', '京都': 'きょうと', '大阪': 'おおさか', '兵庫': 'ひょうご', '奈良': 'なら', '和歌山': 'わかやま', '鳥取': 'とっとり', '島根': 'しまね', '岡山': 'おかやま', '広島': 'ひろしま', '山口': 'やまぐち', '徳島': 'とくしま', '香川': 'かがわ', '愛媛': 'えひめ', '高知': 'こうち', '福岡': 'ふくおか', '佐賀': 'さが', '長崎': 'ながさき', '熊本': 'くまもと', '大分': 'おおいた', '宮崎': 'みやざき', '鹿児島': 'かごしま', '沖縄': 'おきなわ'};   // 読み上げ
+const PREF_TR = {'北海道': ['Hokkaido', '홋카이도'], '青森': ['Aomori', '아오모리'], '岩手': ['Iwate', '이와테'], '宮城': ['Miyagi', '미야기'], '秋田': ['Akita', '아키타'], '山形': ['Yamagata', '야마가타'], '福島': ['Fukushima', '후쿠시마'], '茨城': ['Ibaraki', '이바라키'], '栃木': ['Tochigi', '도치기'], '群馬': ['Gunma', '군마'], '埼玉': ['Saitama', '사이타마'], '千葉': ['Chiba', '지바'], '東京': ['Tokyo', '도쿄'], '神奈川': ['Kanagawa', '가나가와'], '新潟': ['Niigata', '니가타'], '富山': ['Toyama', '도야마'], '石川': ['Ishikawa', '이시카와'], '福井': ['Fukui', '후쿠이'], '山梨': ['Yamanashi', '야마나시'], '長野': ['Nagano', '나가노'], '岐阜': ['Gifu', '기후'], '静岡': ['Shizuoka', '시즈오카'], '愛知': ['Aichi', '아이치'], '三重': ['Mie', '미에'], '滋賀': ['Shiga', '시가'], '京都': ['Kyoto', '교토'], '大阪': ['Osaka', '오사카'], '兵庫': ['Hyogo', '효고'], '奈良': ['Nara', '나라'], '和歌山': ['Wakayama', '와카야마'], '鳥取': ['Tottori', '돗토리'], '島根': ['Shimane', '시마네'], '岡山': ['Okayama', '오카야마'], '広島': ['Hiroshima', '히로시마'], '山口': ['Yamaguchi', '야마구치'], '徳島': ['Tokushima', '도쿠시마'], '香川': ['Kagawa', '가가와'], '愛媛': ['Ehime', '에히메'], '高知': ['Kochi', '고치'], '福岡': ['Fukuoka', '후쿠오카'], '佐賀': ['Saga', '사가'], '長崎': ['Nagasaki', '나가사키'], '熊本': ['Kumamoto', '구마모토'], '大分': ['Oita', '오이타'], '宮崎': ['Miyazaki', '미야자키'], '鹿児島': ['Kagoshima', '가고시마'], '沖縄': ['Okinawa', '오키나와']};   // 英語・韓国語の名前
+// 県名：短い名前（スコアの一覧）と、正式な名前（クリアの画面など。英語は短い名前と同じ）
+const prefShort = ch => L(ch, PREF_TR[ch][0], PREF_TR[ch][1]);
+const prefFull = ch => L(PREF_FULL[ch], PREF_TR[ch][0], PREF_TR[ch][1] + ({ '北海道': '', '東京': '도', '京都': '부', '大阪': '부' }[ch] ?? '현'));
 // 地方ごとの並び（選ぶ画面の表の 1 行。地方の県を全部最善手で解くと地方ボーナス）
 const REGIONS = [
   { name: '北海道・東北', prefs: ['北海道', '青森', '岩手', '宮城', '秋田', '山形', '福島'] },
@@ -736,59 +761,59 @@ function makeStart(target, d, seed) {
 }
 
 // @@DATA_START@@
-// 各県のくずし（固定）。_work/tools の gen_full.js が makeStart(target, lv.d, 県名) で作ったもの（1手 = 90°、島が分かれない手だけ）。
+// 各県のくずし（固定）。_work/tools/gen_hard.js で、HamayaraWao の目標の手数＋2 手くらいになるように作ったもの（2026-12-24 ユーザー指定。1手 = 90°、島が分かれない手だけ）。
 // 1パネル = 「x,y,模様 9 つ（3×3 ドットを左上から横に、0=白 1=陸）」
 const START_DATA = {
-  '北海道': '18,17,000000001 19,18,011011011 20,18,000000100 18,18,110111110 19,19,111111111 20,19,111110110 18,20,101110100 19,20,111011001 20,21,011001001',
-  '青森': '18,18,000000000 19,18,011011011 20,17,000111011 17,19,100111111 19,19,010000010 20,19,110110110 18,21,110110110 19,20,111111001 20,20,110111111',
-  '岩手': '18,18,001001001 19,17,111111110 20,18,000000000 18,19,011011011 19,19,111111111 20,19,100100100 17,20,000001111 18,20,111111011 20,20,100000000',
-  '宮城': '18,18,000001001 19,18,000111111 19,17,011011010 18,19,001001001 19,19,111111110 20,18,000110100 18,20,001001000 19,20,110110010 20,21,000000000',
-  '秋田': '18,18,000000001 19,17,111111111 20,18,110110110 17,19,000001001 19,19,111111111 20,19,100100100 18,20,000000000 19,21,111111111 21,20,000111111',
-  '山形': '17,18,111111000 19,18,111111111 20,18,011011011 18,19,011011000 20,19,111111111 20,17,011011011 18,20,000000000 19,20,011111111 20,20,110100100',
-  '福島': '17,18,001000000 19,18,000001111 21,18,110100110 17,19,110110111 19,19,111111111 20,19,111111111 18,20,111111000 19,21,001001011 20,22,011111111',
-  '茨城': '18,18,000000000 19,18,111111110 20,18,000000000 17,19,011001000 19,19,111111111 21,19,000000001 18,21,111110100 19,21,111101111 20,20,100110011',
-  '栃木': '18,17,100110110 19,17,110111111 20,18,100110110 18,20,011011111 18,19,111111111 21,19,000111111 17,20,000000011 19,20,111111111 20,19,011001000',
-  '群馬': '18,17,000000000 17,18,011111111 21,17,100100100 18,19,011111111 19,19,111111111 20,19,110110110 18,20,001001001 19,20,111111110 20,18,111000000',
-  '埼玉': '18,17,000000110 19,18,000111111 21,18,100100000 17,19,110110111 19,19,111111111 20,19,111111011 18,19,001001001 19,20,111001000 21,20,110110110',
-  '千葉': '18,19,001111110 20,18,110111111 19,17,011111011 17,19,000001101 19,19,111111111 20,19,100000000 18,20,011011010 19,21,100110110 20,21,000000000',
-  '東京': '17,18,111111110 19,17,111011111 19,18,110110110 18,19,001000000 19,20,100111110 21,19,100111110 17,20,000000001 18,20,000000010 20,19,000100000',
-  '神奈川': '19,18,000000110 19,17,100000110 21,18,110110100 18,19,110110111 20,19,111111111 21,19,111111001 18,20,011011001 19,20,100000000 20,21,001111011',
-  '新潟': '17,19,000000010 17,18,000000000 21,18,100111010 18,19,011001000 19,19,110110000 20,19,111111100 17,20,010110111 19,20,111110000 20,20,110100000',
-  '富山': '18,18,011010000 18,17,000000001 21,18,011011011 18,19,111111111 17,19,111111111 20,18,111111111 19,20,111111111 19,19,011001001 20,20,111000000',
-  '石川': '18,19,000000000 18,17,001001001 20,18,111100101 18,18,001001000 17,20,110111011 19,20,000000011 18,20,111011001 19,19,111001000 20,20,000000000',
-  '福井': '18,17,000000000 19,18,111110110 20,17,110110100 17,19,000000000 19,21,111011110 19,19,111111011 18,20,001111011 19,22,110100000 19,20,000000000',
-  '山梨': '19,18,110111110 20,17,111111111 21,18,000001011 18,20,011111111 20,18,111111111 21,19,111111011 19,21,100100110 19,19,111000001 20,19,001000000',
-  '長野': '19,17,100100100 20,18,110110111 18,18,100100000 17,20,100100100 19,19,111111111 21,19,000001111 18,20,011001001 20,20,111011000 19,20,000000000',
-  '岐阜': '17,18,000000000 17,16,111111110 18,17,111111100 17,19,110110110 19,21,111111110 19,19,101111111 16,20,111110010 17,21,001001011 18,20,111111000',
-  '静岡': '17,19,100100000 19,17,100000110 21,17,000110111 18,20,111111000 20,18,111111110 21,19,111101100 17,20,011011011 19,21,000100110 20,20,011011000',
-  '愛知': '18,17,111111011 18,18,001001111 19,18,000000001 18,16,001111011 19,19,111111111 20,19,111111111 18,20,010011000 20,20,000101111 21,18,011001000',
-  '三重': '19,21,000000000 19,18,001001111 20,18,100100100 17,20,100000000 20,17,101111111 21,19,011011111 18,20,001111111 22,20,000100110 18,19,000000000',
-  '滋賀': '19,18,000000100 18,20,100111011 19,17,100110010 17,19,000111111 18,19,001100110 19,20,010110110 17,21,011001000 19,21,110111011 20,20,000001011',
-  '京都': '20,18,111110111 19,17,000001101 20,16,000000000 18,20,100100000 19,19,111111111 20,19,100100110 16,20,000000000 17,21,100100000 21,20,011110110',
-  '大阪': '18,21,000001111 16,19,010111111 19,19,000000100 17,20,000001000 16,20,111111111 19,20,100100100 16,22,110100010 17,21,111011011 20,20,100100000',
-  '兵庫': '19,18,000000111 21,18,011111011 22,19,000000000 18,18,110111111 19,19,111111111 20,18,111111110 18,21,011011000 18,20,010000001 21,20,100100100',
-  '奈良': '19,18,000000000 20,17,111111111 21,17,100100111 19,19,000000100 20,21,111111111 20,20,100100111 19,22,000011111 19,21,110111111 21,20,000000100',
-  '和歌山': '17,19,110110110 20,18,111111011 20,17,011000000 18,19,100110110 19,19,110111111 19,17,001001011 18,20,000000000 20,20,001011111 19,21,011111111',
-  '鳥取': '17,17,111000000 18,16,100100100 19,17,000000111 17,19,110111111 17,18,011111011 20,20,111111111 17,20,001001000 18,21,000000000 19,21,111000000',
-  '島根': '18,18,000000000 19,19,000100111 20,18,111010111 19,17,011001001 20,20,011111111 21,20,110000000 18,21,011111111 19,20,000000011 22,20,000000000',
-  '岡山': '18,18,001011111 20,18,111011111 21,17,100100111 19,21,111111111 17,17,111111111 20,19,110110100 18,20,001100111 19,19,011001001 21,20,000000101',
-  '広島': '17,18,011011011 20,17,111111110 20,18,111111111 18,18,011011111 19,19,111111111 21,19,111111111 20,20,000100001 19,18,000001100 22,19,101100001',
-  '山口': '20,19,100101100 19,17,001111011 20,18,000010011 18,17,111111011 18,18,111111111 21,20,111111111 18,20,000000000 19,21,000010000 19,19,101000111',
-  '徳島': '19,17,000111111 19,18,000000111 21,18,110110110 18,18,111100100 20,18,111111111 21,21,111111010 20,19,000000000 20,21,011011000 20,20,111100000',
-  '香川': '18,16,010000001 17,17,100000100 19,18,110100110 17,18,000001111 18,19,111111111 20,18,110100000 18,21,111111000 17,20,111111001 19,20,111011011',
-  '愛媛': '18,18,001000000 20,17,000011111 18,17,000001000 17,19,011010010 20,19,111111111 19,18,001111111 17,20,011000000 16,20,111011000 20,20,000000000',
-  '高知': '20,21,000000000 19,18,000000111 20,17,000000001 18,20,111011001 20,19,110110111 19,19,111111110 17,20,111111001 19,20,000000000 19,22,000100000',
-  '福岡': '19,18,010001100 18,17,111111111 20,17,111100000 18,19,000110111 21,20,111111111 20,19,111111100 20,20,001001000 18,20,011111111 21,19,000000000',
-  '佐賀': '18,19,011010100 20,19,111000000 21,18,001001000 17,19,011110111 20,20,111111111 19,18,001011111 16,20,100110111 19,19,000000001 19,21,000000000',
-  '長崎': '17,20,000110000 19,18,001100011 20,18,000000100 18,20,000100000 20,20,011001101 21,18,011001001 17,21,001000010 19,19,101111011 21,19,110110111',
-  '熊本': '20,19,000000000 19,21,011111111 21,18,110111100 17,19,101010011 18,21,111111111 19,19,111011000 17,20,110010000 20,17,111111011 19,20,000011111',
-  '大分': '19,19,111000000 19,18,001111111 22,19,111111000 18,22,111011111 20,20,111111111 21,18,000111110 18,20,001000000 19,21,001011011 21,20,011111101',
-  '宮崎': '19,19,001001001 21,19,011011111 19,17,001001001 19,20,000000001 20,18,111110111 22,19,001001001 18,21,000000000 19,22,100110111 20,19,000000111',
-  '鹿児島': '17,21,001001001 18,19,111111111 19,20,001011111 16,20,000000100 19,23,011011011 19,19,010111101 19,21,000001100 19,22,000010010 18,20,110000000',
-  '沖縄': '18,18,000000000 19,17,010000000 20,20,001111110 17,19,001100000 19,18,110111011 21,20,100000000 20,22,000000101 19,21,000110100 19,19,000000000',
+  '北海道': '18,18,001000000 19,18,011011011 22,18,001000000 17,19,110111110 19,19,111111111 21,19,100111111 18,19,100010111 19,20,111011001 20,20,111100000',
+  '青森': '18,18,000000000 19,17,000111111 21,18,110111000 17,19,100111111 19,19,010000010 20,17,110110110 18,20,111111000 19,20,111111001 20,20,110111111',
+  '岩手': '18,18,001001001 19,17,011111111 21,18,000000000 18,19,011011011 20,18,111111111 20,19,100100100 18,21,111100000 19,21,110111111 20,20,100000000',
+  '宮城': '18,18,000001001 19,18,000111111 20,18,010110110 17,19,000000111 20,19,110111111 21,18,000010011 18,20,001001000 21,20,110110010 20,21,000000000',
+  '秋田': '18,18,000000001 19,18,111111111 20,17,000111111 17,19,000001001 20,19,111111111 21,19,000000111 18,21,000000000 19,20,111111111 20,21,111111000',
+  '山形': '18,18,011011011 20,17,111111111 21,18,111111000 17,18,011011000 19,19,111111111 20,19,110110110 19,20,000000000 19,21,110111111 21,20,000100111',
+  '福島': '21,18,000000100 19,17,100100110 20,17,011001011 18,19,001111111 19,19,111111111 20,19,111111111 17,20,110110110 18,21,000100111 20,20,111111110',
+  '茨城': '18,18,000000000 20,18,111111011 21,17,000000000 18,20,000100110 19,19,111111111 20,19,000000100 17,21,100110111 18,21,111101111 21,20,001011110',
+  '栃木': '17,18,011011001 18,17,111111110 21,17,100110110 18,19,111111001 20,19,111111111 20,18,000111111 17,20,000000011 19,20,111111111 21,20,000100110',
+  '群馬': '18,18,000000000 19,19,110111111 20,18,100100100 17,18,011111111 17,19,111111111 20,19,011011011 18,20,001001001 19,20,111111110 21,19,000000111',
+  '埼玉': '18,18,000001001 20,18,110110110 21,17,000000110 17,19,110110111 19,19,111111111 21,19,011111111 20,20,111000000 19,20,111001000 21,20,011011011',
+  '千葉': '19,18,011111100 20,17,011111111 19,17,011111011 18,18,000001101 19,19,111111111 20,19,100000000 17,21,011011010 18,20,011011001 19,20,000000000',
+  '東京': '18,18,111111011 19,19,111110111 19,18,011011011 17,19,100000000 18,20,111110010 20,21,111110010 16,19,100000000 19,20,000001000 21,20,000001000',
+  '神奈川': '18,20,100100000 19,18,101100000 21,18,110110100 17,20,110110111 20,19,111111111 21,19,111111001 18,21,111110000 19,20,100000000 20,21,001111011',
+  '新潟': '18,18,000000010 19,17,000000000 19,18,010111001 18,20,110100000 19,20,011011000 20,21,111111100 19,21,110111100 18,19,111110000 20,20,110100000',
+  '富山': '17,18,000011001 19,17,001000000 18,18,111111000 18,21,111111111 19,20,111111111 19,18,111111111 17,20,111111111 19,19,100100110 20,21,001001001',
+  '石川': '18,18,000000000 19,18,001001001 20,19,101100111 17,18,000000011 19,20,110111011 22,18,001001000 19,19,100110111 18,20,111001000 21,19,000000000',
+  '福井': '18,17,000000000 19,20,011011111 20,18,000110111 19,18,000000000 22,19,101111011 20,19,111111110 18,21,111011010 18,20,011001000 21,18,000000000',
+  '山梨': '18,19,011111011 19,18,111111111 21,17,000100110 18,20,011111111 17,19,111111111 20,18,111111011 18,21,000001111 19,21,111000001 20,21,000000100',
+  '長野': '18,17,000000111 19,18,001111111 20,20,100100000 17,20,100100100 18,19,111111111 20,19,011001001 16,19,111100000 19,19,000110111 21,21,000000000',
+  '岐阜': '21,17,000000000 18,18,111111011 19,18,111111100 18,21,111111000 20,19,111111011 20,17,111011111 17,19,111110010 19,20,111001000 20,20,111111000',
+  '静岡': '17,17,000001001 18,18,100000110 21,19,111011000 19,19,000111111 20,19,110111111 21,20,111001011 19,21,000111111 19,20,110100000 18,20,000110110',
+  '愛知': '18,20,111111110 19,17,111100100 18,18,001000000 17,17,110111100 19,19,111111111 20,19,111111111 17,21,010011000 16,20,111101000 21,20,000100110',
+  '三重': '19,18,000000000 17,19,111001001 20,18,100100100 18,20,001000000 19,19,111011111 18,18,111110110 19,21,001111111 20,21,110100000 19,20,000000000',
+  '滋賀': '17,18,000000100 19,17,110111001 18,17,000011110 16,18,111111000 18,19,011001100 21,17,110111000 16,19,000001011 20,18,110111011 18,18,110100000',
+  '京都': '19,21,111011111 19,19,000001101 20,18,000000000 18,20,100100000 18,22,111111111 21,18,011001001 17,20,000000000 20,20,100100000 19,20,011011110',
+  '大阪': '21,18,000001111 18,18,110111110 19,17,000000100 18,19,000001000 19,16,111111111 22,18,000000111 18,21,011101000 19,20,111111100 20,18,000001001',
+  '兵庫': '19,18,111000000 20,18,111111010 21,17,000000000 18,18,110111111 18,19,111111111 21,20,110111111 17,20,011011000 20,19,001100000 17,21,111000000',
+  '奈良': '19,19,000000000 20,18,111111111 18,19,111100100 17,21,000000100 19,20,111111111 20,19,001001111 18,20,100110110 21,20,111111110 19,21,000000001',
+  '和歌山': '20,19,111111000 18,18,110111111 22,19,000000110 18,20,111110000 21,20,111111110 23,20,111001000 19,19,000000000 18,21,100110111 20,21,111111011',
+  '鳥取': '16,18,000000111 16,20,001001001 20,21,100100100 17,19,110111111 20,20,010111111 20,19,111111111 18,20,000000011 19,19,000000000 21,19,000000111',
+  '島根': '17,19,000000000 18,18,111001000 19,18,101111101 15,20,111100000 16,19,111111011 20,18,001001000 20,21,011111111 19,20,110000000 20,19,000000000',
+  '岡山': '18,18,111110100 21,18,101111111 20,18,111001001 19,20,111111111 18,17,111111111 21,19,111011000 17,18,110100101 19,19,011001001 19,21,001000001',
+  '広島': '18,19,011011011 19,16,011111111 21,19,111111111 18,20,111110110 20,16,111111111 21,17,111111111 19,20,001000010 21,18,000001100 20,19,101100001',
+  '山口': '17,19,111000010 21,18,111011010 20,17,000110100 19,19,011111111 20,21,111111111 20,19,111111111 19,20,000000000 18,19,000010000 16,20,101000111',
+  '徳島': '19,19,000111111 18,18,100100100 18,19,011011011 17,19,001001111 20,18,111111111 19,20,110111110 21,19,000000000 21,21,000011011 21,20,011001001',
+  '香川': '20,17,000001100 20,16,001000001 19,18,011001011 18,19,000001111 20,19,111111111 22,21,011001000 17,18,000111111 19,19,011011111 21,20,111011011',
+  '愛媛': '17,17,000000100 19,17,100110110 19,18,000100000 17,20,000111001 20,19,111111111 21,21,111011011 18,19,000000110 18,16,000110111 20,20,000000000',
+  '高知': '19,19,000000000 20,17,000000111 18,18,001000000 20,20,111011001 20,19,111011011 21,18,110111111 18,17,111111001 19,17,000000000 19,21,000000010',
+  '福岡': '19,17,010100001 20,17,111111111 21,17,011001001 18,18,001011011 19,20,111111111 22,16,110110111 17,19,001001000 20,21,110111111 18,19,000000000',
+  '佐賀': '20,19,011010100 18,19,000000111 20,17,001001000 19,22,110111101 18,20,111111111 20,20,100110111 17,22,001011111 18,21,000000100 19,18,000000000',
+  '長崎': '18,19,000011000 17,18,001100011 19,18,100000000 17,19,000100000 22,19,111100001 18,21,100100110 17,20,000100001 21,19,101111011 20,19,111111100',
+  '熊本': '17,18,000000000 19,16,110111111 21,21,010110111 16,19,101011100 21,19,111111111 20,18,000110111 18,17,000010011 19,18,111111011 21,20,111110000',
+  '大分': '21,16,100100100 22,18,110110111 21,20,111111000 18,19,111111101 20,19,111111111 21,17,010011011 20,17,000000001 19,19,110110100 22,19,101111110',
+  '宮崎': '20,16,001001001 19,17,011011111 21,17,100100100 19,20,100000000 17,18,101111111 21,20,001001001 18,18,000000000 18,19,111011001 20,21,111000000',
+  '鹿児島': '19,20,000000111 20,21,111111111 21,19,100110111 18,18,001000000 20,19,111111000 22,18,010111101 19,22,100000010 18,22,000011000 18,19,000100100',
+  '沖縄': '17,18,000000000 20,22,000000010 19,18,110110011 19,20,010000001 20,17,110111011 18,19,000000001 19,21,101000000 19,22,110010000 20,19,000000000',
 };
 // 想定の最短手数（Moves の分母）。180° も 1 手として、A*（下限を目安にした探索）で見つけた手数。だいたいの目安で、これより少なく解けてもよい
-const OPTIMAL = {'北海道': 3, '青森': 3, '岩手': 3, '宮城': 3, '秋田': 4, '山形': 6, '福島': 6, '茨城': 6, '栃木': 7, '群馬': 7, '埼玉': 7, '千葉': 6, '東京': 8, '神奈川': 8, '新潟': 9, '富山': 11, '石川': 11, '福井': 12, '山梨': 11, '長野': 10, '岐阜': 13, '静岡': 11, '愛知': 11, '三重': 12, '滋賀': 12, '京都': 11, '大阪': 14, '兵庫': 10, '奈良': 13, '和歌山': 11, '鳥取': 13, '島根': 11, '岡山': 12, '広島': 13, '山口': 11, '徳島': 14, '香川': 10, '愛媛': 11, '高知': 14, '福岡': 14, '佐賀': 13, '長崎': 12, '熊本': 13, '大分': 13, '宮崎': 11, '鹿児島': 15, '沖縄': 12};
+const OPTIMAL = {'北海道': 5, '青森': 5, '岩手': 5, '宮城': 6, '秋田': 6, '山形': 7, '福島': 7, '茨城': 8, '栃木': 8, '群馬': 8, '埼玉': 9, '千葉': 9, '東京': 10, '神奈川': 10, '新潟': 10, '富山': 11, '石川': 11, '福井': 12, '山梨': 12, '長野': 13, '岐阜': 13, '静岡': 13, '愛知': 13, '三重': 13, '滋賀': 14, '京都': 14, '大阪': 14, '兵庫': 14, '奈良': 14, '和歌山': 15, '鳥取': 15, '島根': 15, '岡山': 14, '広島': 14, '山口': 16, '徳島': 15, '香川': 15, '愛媛': 15, '高知': 15, '福岡': 16, '佐賀': 17, '長崎': 17, '熊本': 17, '大分': 18, '宮崎': 16, '鹿児島': 16, '沖縄': 17};
 // @@DATA_END@@
 function startFromData(str) {
   return str.split(' ').map(t => { const [x, y, c] = t.split(','); return { x: +x, y: +y, c: [...c].map(Number) }; });
@@ -1589,7 +1614,7 @@ const TROPHY_TIP_KEY = 'izanagi.trophyTip';
 function trophyTip() {
   if (!PLAYERS_API) return;
   try { if (localStorage.getItem(TROPHY_TIP_KEY)) return; localStorage.setItem(TROPHY_TIP_KEY, '1'); } catch (e) { return; }
-  askConfirm(IS_JA ? 'フレンズから\n他の人の結果を見る事ができます' : 'Tap Friends\nto see other players’ results',
+  askConfirm(L('フレンズから\n他の人の結果を見る事ができます', 'Tap Friends\nto see other players’ results', '친구 버튼에서\n다른 사람의 결과를 볼 수 있습니다'),
     () => { }, { okOnly: true, returnFocus: playersBtn });
 }
 // ゲームの見た目の確認ダイアログ。Yes なら onYes を呼ぶ。No・Esc・外側を押すと閉じるだけ。最初は No にフォーカス
@@ -1637,7 +1662,7 @@ document.getElementById('mReturn').onclick = () => closeMenu();
 document.getElementById('mReset').onclick = () => { closeMenu(); resetPuzzle(); };
 document.getElementById('mTop').onclick = () => {
   closeMenu(false);
-  askConfirm('この県をやめて、\n県を選ぶ画面にもどりますか？', showSelect, { returnFocus: menuBtn });
+  askConfirm(L('この県をやめて、\n県を選ぶ画面にもどりますか？', 'Quit this prefecture\nand return to the selection screen?', '이 현을 그만두고\n선택 화면으로 돌아갈까요?'), showSelect, { returnFocus: menuBtn });
 };
 // Manual はゲーム中のメニューか、スタート画面の一番下のボタンから開く。閉じると開いた所に戻る
 let manualFrom = 'menu';
@@ -1662,7 +1687,7 @@ window.addEventListener('resize', resize);
 
 // ---- 進み具合：クリアした字と、そのときの手数（いちばん少ない手数を残す） ----
 // 字は1字ずつ選んで遊び、クリアしたらおしまい（選ぶ画面に戻る）
-const SAVE_KEY = 'izanagi.best';
+const SAVE_KEY = 'izanagi.best2';   // 2026-12-24 に全県の問題を難しく作り直したので、前の問題の記録（izanagi.best）は使わない
 let bestMoves;
 try { bestMoves = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}') || {}; } catch (e) { bestMoves = {}; }
 // 点数：1字 20 点が基本。想定の手数（OPTIMAL）を 1 手超えるごとに 1 点引き（最低 10 点）、
@@ -1766,7 +1791,10 @@ function fitSelect() {
   sel.classList.toggle('appsDown', apps && titleMax < w * TITLE_DOT_MIN);
   layoutFoot();
   const grid = document.getElementById('rowGrid'), glyph = () => grid.style.getPropertyValue('--glyph');
-  titleDotNow = TITLE_DOT_MIN; renderTitle(); sizeSelect();
+  titleDotNow = TITLE_DOT_MIN; renderTitle();
+  const shape = bestShape();
+  if (shape.rows !== selRows) { selRows = shape.rows; selCols = shape.cols; fillGrid(); }
+  sizeSelect();
   const base = glyph();
   let done = false;
   // 大きくするのは、ボタンと並べてもタイトルが画面の真ん中に置ける大きさまで（ユーザー指定：タイトルはなるべく真ん中）
@@ -1827,7 +1855,7 @@ function showClear(ch, n) {
   });
   const kana = document.getElementById('clearKana');
   kana.innerHTML = ''; kana.appendChild(kanaCanvas(ch, true, n <= OPTIMAL[ch]));
-  document.getElementById('clearName').textContent = PREF_FULL[ch];
+  document.getElementById('clearName').textContent = prefFull(ch);
   document.getElementById('clearInfo').textContent = `${n} moves`;
   document.getElementById('clearScore').textContent = `+${charScore(ch, n)}`;
   const box = document.getElementById('clear');
@@ -1946,9 +1974,9 @@ const toKatakana = t => t.replace(/[\u3041-\u3096]/g, c => String.fromCharCode(c
 function pickButton(ch, done, onclick) {
   const b = document.createElement('button');
   b.className = 'pick' + (done ? ' done' : '') + (done && isSuper(ch) ? ' super' : '');
-  b.setAttribute('aria-label', PREF_FULL[ch] + (done ? `（クリア ${shownMoves()[ch]} 手）` : ''));
-  b.appendChild(kanaCanvas(ch, done, isBest(ch), true)); b.title = PREF_FULL[ch];
-  if (DEBUG_NAMES) { const t = document.createElement('span'); t.className = 'dbgName pix'; t.textContent = toKatakana(PREF_READ[ch]); b.appendChild(t); }
+  b.setAttribute('aria-label', prefFull(ch) + (done ? L(`（クリア ${shownMoves()[ch]} 手）`, ` (cleared in ${shownMoves()[ch]} moves)`, ` (클리어 ${shownMoves()[ch]}수)`) : ''));
+  b.appendChild(kanaCanvas(ch, done, isBest(ch), true)); b.title = prefFull(ch);
+  if (DEBUG_NAMES) { const t = document.createElement('span'); t.className = 'dbgName pix'; t.textContent = L(toKatakana(PREF_READ[ch]), PREF_TR[ch][0], PREF_TR[ch][1]); b.appendChild(t); }
   b.onclick = onclick;
   return b;
 }
@@ -1969,7 +1997,7 @@ function openScores() {
   for (const ch of PREF_ORDER) {
     const m = shownMoves(), done = ch in m, row = document.createElement('div');
     row.className = 'scoreRow' + (done ? '' : ' none');
-    row.innerHTML = `<span class="ch">${PREF_FULL[ch]}</span><span class="mv pix${isBest(ch) ? ' best' : ''}">${done ? m[ch] : '-'}/${OPTIMAL[ch]}</span><span class="pt pix">${done ? charScore(ch, m[ch]) : '-'}</span>`;
+    row.innerHTML = `<span class="ch">${prefShort(ch)}</span><span class="mv pix${isBest(ch) ? ' best' : ''}">${done ? m[ch] : '-'}/${OPTIMAL[ch]}</span><span class="pt pix">${done ? charScore(ch, m[ch]) : '-'}</span>`;
     list.appendChild(row);
   }
   scoresBox.classList.add('show');
@@ -1986,47 +2014,51 @@ document.getElementById('score').onclick = openScores;
 document.getElementById('scoresClose').onclick = closeScores;
 scoresBox.onclick = e => { if (e.target === scoresBox) closeScores(); };
 // 県選択の表：地方で分けず、県番号の順に上から下へ詰め、列は左から右へ
-// ふだんは縦 7 マス。スマホは、縦画面なら横 5 列（縦 10 マス）、横画面なら縦 5 マス（横 10 列）（2026-12-24 ユーザー指定）
+// 行と列の数は、その画面で県がいちばん大きく出る組み合わせを選ぶ（bestShape。2026-12-24 ユーザー指定）
 // SEL_ROWS・SEL_COLS は一覧の小さな表（miniMap）用で、いつも 7×7
 const SEL_ROWS = 7, SEL_COLS = Math.ceil(LEVELS.length / SEL_ROWS);
 const selCell = (r, c, rows = SEL_ROWS) => (LEVELS[c * rows + r] || {}).name;
-const SEL_PHONE = 5;
 let selRows = SEL_ROWS, selCols = SEL_COLS;   // 今の画面での並び
-function selShape() {
-  if (innerHeight > innerWidth && innerWidth <= 600) return Math.ceil(LEVELS.length / SEL_PHONE);   // スマホ縦（幅はスマホ縦の CSS と同じ）
-  if (innerWidth >= innerHeight && innerHeight <= 500) return SEL_PHONE;                            // スマホ横（高さは横向きの低い画面の CSS と同じ）
-  return SEL_ROWS;
-}
-function showSelect() {
+function fillGrid() {
   const grid = document.getElementById('rowGrid');
   grid.innerHTML = '';
-  selRows = selShape(); selCols = Math.ceil(LEVELS.length / selRows);
-  const cells = [];
-  for (let r = 0; r < selRows; r++) for (let c = 0; c < selCols; c++) cells.push(selCell(r, c, selRows) || ' ');
   grid.style.gridTemplateColumns = `repeat(${selCols}, auto)`;
-  for (const ch of cells) {
-    if (ch === ' ') { grid.appendChild(document.createElement('div')); continue; }
+  for (let r = 0; r < selRows; r++) for (let c = 0; c < selCols; c++) {
+    const ch = selCell(r, c, selRows);
+    if (!ch) { grid.appendChild(document.createElement('div')); continue; }
     const i = LEVELS.findIndex(lv => lv.name === ch);
     grid.appendChild(pickButton(ch, ch in shownMoves(), () => { if (!viewing) startStage(i); }));   // ほかの人の画面では遊べない
   }
-  document.getElementById('score').textContent = `スコア ${totalScore()}/${bestScore()}`;
+}
+// 字がいちばん大きくなる並び。同じ大きさなら、あきマスの少ないほう
+function bestShape() {
+  const n = LEVELS.length;
+  let best = null;
+  for (let rows = 1; rows <= n; rows++) {
+    const cols = Math.ceil(n / rows), px = glyphFor(rows, cols), empty = rows * cols - n;
+    if (!best || px > best.px || (px === best.px && empty < best.empty)) best = { rows, cols, px, empty };
+  }
+  return best;
+}
+function showSelect() {
+  fillGrid();
+  document.getElementById('score').textContent = `${L('スコア', 'Score', '점수')} ${totalScore()}/${bestScore()}`;
   titleLit = Math.floor(Object.keys(shownMoves()).filter(ch => ch in OPTIMAL).length * TITLE.length / LEVELS.length);   // クリアした県の割合だけ、左から虹色（47 県で 8 字とも）
   // ほかの人の画面：名前を出し、ヘルプの代わりに もどる。右上のボタンとフレンズは隠す
   const sel = document.getElementById('select');
   sel.classList.toggle('viewing', !!viewing);
   document.getElementById('viewName').textContent = viewing ? viewing.name : '';
   const man = document.getElementById('selManual');
-  if (viewing) { man.textContent = 'もどる'; man.removeAttribute('aria-label'); }
-  else setDotLabel(man, 'ヘルプ');   // プ は フ に丸を足した絵（dotText）
+  if (viewing) { man.textContent = L('もどる', 'Back', '뒤로'); man.removeAttribute('aria-label'); }
+  else setLabel(man, 'ヘルプ', 'Help', '도움말');   // プ は フ に丸を足した絵（dotText）
   sel.classList.add('show');
   fitSelect();
   if (!viewing) sendMoves();   // 前に送れなかった記録があれば送る
 }
 // 字の大きさは、画面の幅と高さに収まるいちばん大きいもの。ドットがそろうよう、1 ドットが実際の点の整数倍（6×6 ドット）
-function sizeSelect() {
+function glyphFor(rows, cols) {
   const sel = document.getElementById('select'), grid = document.getElementById('rowGrid');
   const copy = document.getElementById('copyright'), man = document.getElementById('selFoot');
-  const cols = selCols, rows = selRows;
   // 表のすぐ下に Manual、そのすぐ下に著作権（間は広げない）。残りの高さと幅は、できるだけ表を大きくするのに使う
   const gs = getComputedStyle(grid), padG = parseFloat(gs.paddingLeft) || 0, gapG = parseFloat(gs.columnGap) || 0;
   const pick = grid.querySelector(".pick"), padP = pick ? 2 * (parseFloat(getComputedStyle(pick).paddingLeft) || 0) : 0;
@@ -2039,24 +2071,36 @@ function sizeSelect() {
   // 字の 1 ドットが画面の実際の点（デバイスピクセル）の整数倍になる大きさにする。ドットの大きさはそろったまま、
   // 高解像度の画面（スマホは 3 倍が多い）では 6px 刻みより細かく（3 倍なら 2px 刻み）選べるので、余りの高さが小さくなる（2026-12-10）
   const dpr = window.devicePixelRatio || 1;
-  const px = Math.max(18, Math.floor(cell * dpr / 9) * 9 / dpr);   // 9×9 ドット
-  grid.style.setProperty('--glyph', px + 'px');
+  return Math.max(18, Math.floor(cell * dpr / 9) * 9 / dpr);   // 9×9 ドット
+}
+function sizeSelect() {
+  const grid = document.getElementById('rowGrid');
+  grid.style.setProperty('--glyph', glyphFor(selRows, selCols) + 'px');
   fitPickNames(grid);
 }
 // 県名（カタカナ）は 24px（1 ドット 3px）。マスに入らない長い名前（ホッカイドウ など）だけ 16px のまま（2026-12-21 ユーザー指定）。マスの小さいスマホ横では 8px も使う
 function fitPickNames(grid) {
+  const dpr = window.devicePixelRatio || 1;
   grid.querySelectorAll('.pick .dbgName').forEach(t => {
     const r = document.createRange(), max = t.parentElement.getBoundingClientRect().width;
+    if (LANG !== 'ja') {   // 英語・韓国語は長いので、1 ドットが画面の点の整数倍になる大きさ（8px から。上は小さいマスで 16px、大きいマスで 24px）で、マスに入るいちばん大きいもの
+      for (let d = Math.round((max >= 80 ? 3 : 2) * dpr); d >= Math.ceil(dpr); d--) {
+        t.style.fontSize = 8 * d / dpr + 'px';
+        r.selectNodeContents(t);
+        if (r.getBoundingClientRect().width <= max - 2) break;
+      }
+      return;
+    }
     for (const [px, room] of [[24, 6], [16, 0], [8, 0]]) {   // 8px はスマホ横などマスの小さい画面だけ
       t.style.fontSize = px + 'px';
       r.selectNodeContents(t);   // 字そのものの幅（span はマスいっぱいの幅なので測れない）
-      if (r.getBoundingClientRect().width <= max - room || (px === 16 && max >= 40)) break;   // 40px 以上のマスでは、はみ出しても 16px のまま
+      if (r.getBoundingClientRect().width <= max - room || (px === 16 && max >= 50)) break;   // 50px 以上のマスでは、はみ出しても 16px のまま
     }
   });
 }
 window.addEventListener('resize', () => {
   if (!document.getElementById('select').classList.contains('show')) return;
-  if (selShape() !== selRows) showSelect(); else fitSelect();   // 並びが変わる大きさになったら並べ直す
+  fitSelect();   // 並び（行と列の数）も選び直す
 });
 function startStage(i) {
   level = i;
@@ -2103,13 +2147,13 @@ const APPS_ICON = [
   g.fillStyle = '#d2d2d2';   // 白に近い薄いグレー（背景 #f8f8f8 の上でうっすら見える）
   APPS_ICON.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') g.fillRect(x, y, 1, 1); }));
 })();
-const IS_JA = /^ja/i.test(navigator.language || '');
-function appsMessage(ja) {
-  return ja ? 'アプリ一覧に移動します。\nこのゲームを離れますがよろしいですか？'
-            : 'This will take you to the app list.\nDo you want to leave this game?';
+function appsMessage() {
+  return L('アプリ一覧に移動します。\nこのゲームを離れますがよろしいですか？',
+    'This will take you to the app list.\nDo you want to leave this game?',
+    '앱 목록으로 이동합니다.\n이 게임을 나가시겠습니까?');
 }
 const appsBtn = document.getElementById('appsBtn');
-appsBtn.onclick = () => askConfirm(appsMessage(IS_JA), () => { location.href = 'https://daisuqe.github.io/'; }, { cls: 'apps', returnFocus: appsBtn });
+appsBtn.onclick = () => askConfirm(appsMessage(), () => { location.href = 'https://daisuqe.github.io/'; }, { cls: 'apps', returnFocus: appsBtn });
 
 // ---- 著作権の表示と LICENSE（LICENSE ファイルと同じ文） ----
 const LICENSE_TEXT = "Copyright (c) 2026 daisuqe. All rights reserved.\nThis game (\"Izanagi Izanami\"), including its source code, graphics, music data, and\ntext, is the property of the copyright holder. No license is granted to copy,\nmodify, distribute, sublicense, sell, or publish any part of it, in source or\ncompiled form, without prior written permission from the copyright holder.\nYou may play the game as published at its official page.\n本ゲーム「イザナギイザナミ」(ソースコード、画像、音楽データ、文章を含む)の著作権は、\ndaisuqe が保有します。著作権者の事前の書面による許可なく、全部または一部を、\n複製、改変、再配布、転載、販売、公開することを禁じます。\n公式に公開されているページで、遊ぶことは自由です。";
@@ -2367,8 +2411,10 @@ const offlineOn = () => { try { return localStorage.getItem(OFFLINE_KEY) === '1'
 function applyOffline(on) {
   if (!swOK) return;
   if (on) { navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => { }); return; }   // sw.js はいつも新しいものを見に行く
-  navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => { });
-  if (window.caches) caches.keys().then(ks => ks.filter(k => k.startsWith('hamayara-wao')).forEach(k => caches.delete(k))).catch(() => { });
+  // 同じサイトのほかのゲーム（HamayaraWao など）の登録と保存は消さない
+  const scope = new URL('./', location.href).href;
+  navigator.serviceWorker.getRegistrations().then(rs => rs.filter(r => r.scope === scope).forEach(r => r.unregister())).catch(() => { });
+  if (window.caches) caches.keys().then(ks => ks.filter(k => k.startsWith('izanagi-izanami')).forEach(k => caches.delete(k))).catch(() => { });
 }
 {
   const sw = document.getElementById('offlineSw');
@@ -2415,15 +2461,15 @@ function badKey(t){
 function badName(t){const k=badKey(t);if(!k)return false;return BAD_EXACT.includes(k)||BAD_PART.some(w=>k.includes(w))}
 const BAD_CHARS = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff<>]/;
 const NET_ERR = {
-  empty: ['名前を入れてください', 'Please enter a name'],
-  'too-long': [`${NAME_MAX}文字までです`, `Up to ${NAME_MAX} characters`],
-  'bad-char': ['使えない文字が入っています', 'This name has characters that cannot be used'],
-  'bad-word': ['この名前は使えません', 'This name cannot be used'],
-  full: ['100人いっぱいで、今の点数では入れませんでした。\n点数が上がると入れます', 'The list is full (100 players).\nRaise your score to get in'],
-  rate: ['送りすぎです。しばらくしてからもう一度', 'Too many requests. Please try again later'],
-  net: ['つながりませんでした', 'Could not connect'],
+  empty: ['名前を入れてください', 'Please enter a name', '이름을 입력해 주세요'],
+  'too-long': [`${NAME_MAX}文字までです`, `Up to ${NAME_MAX} characters`, `${NAME_MAX}자까지 입력할 수 있습니다`],
+  'bad-char': ['使えない文字が入っています', 'This name has characters that cannot be used', '사용할 수 없는 문자가 있습니다'],
+  'bad-word': ['この名前は使えません', 'This name cannot be used', '이 이름은 사용할 수 없습니다'],
+  full: ['100人いっぱいで、今の点数では入れませんでした。\n点数が上がると入れます', 'The list is full (100 players).\nRaise your score to get in', '100명이 모두 차서 지금 점수로는 등록할 수 없습니다.\n점수가 오르면 등록할 수 있습니다'],
+  rate: ['送りすぎです。しばらくしてからもう一度', 'Too many requests. Please try again later', '요청이 너무 많습니다. 잠시 후 다시 시도해 주세요'],
+  net: ['つながりませんでした', 'Could not connect', '연결하지 못했습니다'],
 };
-const netErr = e => (NET_ERR[e] || NET_ERR.net)[IS_JA ? 0 : 1];
+const netErr = e => (NET_ERR[e] || NET_ERR.net)[LANGS.indexOf(LANG)];
 function nameError(v) { return !v ? 'empty' : BAD_CHARS.test(v) ? 'bad-char' : gCount(v) > NAME_MAX ? 'too-long' : badName(v) ? 'bad-word' : null; }
 
 // 一覧を開くのは、選ぶ画面の下の段の「フレンズ」（スコアとヘルプの間）。
@@ -2466,7 +2512,13 @@ function setDotLabel(el, str) {
   [...el.childNodes].forEach(n => { if (n.nodeType === 3) n.remove(); });
   el.appendChild(dotText(el, str));
 }
-setDotLabel(playersBtn, 'フレンズ');
+// 日本語はドットの絵、英語（Yodaka）と韓国語（OS の字）はふつうの文字で出す
+function setLabel(el, ja, en, ko) {
+  if (LANG === 'ja') return setDotLabel(el, ja);
+  el.querySelectorAll('.dotText').forEach(n => n.remove());
+  [...el.childNodes].forEach(n => { if (n.nodeType === 3) n.remove(); });
+  el.removeAttribute('aria-label'); el.append(L(ja, en, ko));
+}
 // Players の画面の見出しの左に出す絵：2人（16×16、ユーザーの絵）。1 ドット 2px、見出しの字と同じ色
 const PEOPLE_ICON = [
   '................',
@@ -2491,8 +2543,7 @@ const PEOPLE_ICON = [
   const g = c.getContext('2d'); g.fillStyle = '#0a0a0a';
   PEOPLE_ICON.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === '#') g.fillRect(x, y, 1, 1); }));
   const t = document.getElementById('playersTitle');
-  setDotLabel(t, 'フレンズ');
-  t.prepend(c);
+  t.textContent = ''; t.prepend(c);   // 字は applyLang が入れる
 })();
 
 // ---- 日本地図 ----
@@ -2637,7 +2688,7 @@ function drawJapan() {
   const n = done.filter(Boolean).length;
   const t = document.getElementById('japanTitle');
   t.textContent = `${n}/${LEVELS.length}`;
-  t.setAttribute('aria-label', `日本 ${n}/${LEVELS.length}`);
+  t.setAttribute('aria-label', `${L('日本', 'Japan', '일본')} ${n}/${LEVELS.length}`);
   // 奥の県から描く。手前の県の側面が、奥の県の上に重なる
   const maxY = mapRings.map(rs => Math.max(...rs.flat().map(p => p[1])));
   const order = LEVELS.map((_, i) => i).filter(i => done[i]).sort((a, b) => maxY[a] - maxY[b]);
@@ -2711,12 +2762,11 @@ function drawZuiun(g, x, y, w, mirrored = false) {
   g.restore();
 }
 // 国生みの二神。オフラインでも同じ絵を表示できるように埋め込む。
-// 元の絵は _work/izanamiB01.png と izanagiB01.png（2026-12-24 ユーザー指定。色はこの絵のまま、加工しない）。
-// _work/tools/join_gods.py で並べ、make_gods32.py で 32 色（透明を含む）のドット絵にしたもの。
-const GODS_FOOT = 212;   // 絵の中でイザナミの足もとの高さ（イザナギは 12 ドット下に立つ）
-const godsArt = new Image();   // 238×224
+// 元の絵は _work/art/gods24_src.png（2026-12-24 ユーザー指定の 32×30 ドット絵）。
+// _work/tools/make_gods24.py で背景を透明にし、24 色（透明を含む）にして埋め込む。
+const godsArt = new Image();   // 32×30
 godsArt.onload = () => { if (japanBox.classList.contains('show')) drawJapan(); };
-godsArt.src = 'data:image/png;base64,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';
+godsArt.src = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAeCAMAAAB61OwbAAAASFBMVEUAAAApKixBKi8tOCVYOEIrWDZ/QQdKWCNtSVeAVVCFUnKlXRdKgmOlbz/+AAK+e6HfijDMopj6poD8sgP8wZfa2tr3183///9o/t9cAAAAAXRSTlMAQObYZgAAAW9JREFUeNpVkgGSwyAIRQ01qYZNA5HS+990Qa2xTMcZ5PH5wYYQYowppnCHXYQ5TZCSpDTXZzzUugjMwKwRrb4ssizj4pPiLGICcolcEDK0BvhEEbPVAXD918tHVMK7xUcOwOKbZxEqxQH/3UBRLd5MPqsUco3bMyTQsj7E6nrJlamQRJgWEUGVdKUKZIRMuPK8KSgWzKUE4qyIYBIr0g+Q9di1BMx5CxQz0V+ZAcCDVRlDUA5IlSiEE8D2FUa0FMlsbMaVG9AWNXsobxFws3UMwLt17wCtpGxDVPEG2Cx0gMgINhty6QC8znvzYMDh3TAD2Q0MhefTALLHyb8ezr0BZt+Aje66exgA1bCUMN4K7CPOnQeA6jqDqB7Pcz8nwE8z1wHv9xgAcwVCf/NeroDR3DXb37ve7RNQ6obtKdqi3287znMGaqfttr+EE9/63kZ0W99vdCKpxqiamqF2DiAYgItZWtjFt6W6Q8uOL/EPIosfDWqxJKcAAAAASUVORK5CYII=';
 function drawMapDecor(g, W, H, tall, okiR) {
   // 横長：左上のあいた海。縦長：北海道の下、東北の左の海（どちらも陸に重ならないところ）。t が大きさの単位
   const t = tall ? Math.min(W * .0155, H * .0085) : Math.min(W * .0105, H * .018);
@@ -2730,19 +2780,17 @@ function drawMapDecor(g, W, H, tall, okiR) {
   drawZuiun(g, left, base + lw * .19, lw);
 }
 function drawGods(g, W, mid, base, godH) {
-  // アンチエイリアスをかけて、なめらかに拡大・縮小する
+  // 絵の 1 ドットを画面のドットの整数倍にして、くっきり出す
   const dpr = g.getTransform().a, snap = v => Math.round(v * dpr) / dpr;
-  const h = snap(godH * godsArt.naturalHeight / GODS_FOOT), w = h * godsArt.naturalWidth / godsArt.naturalHeight;
-  // 原寸より大きく出す画面では、4 倍にくっきり拡大してから縮める（ぼやけないように）
-  const k = h * dpr > godsArt.naturalHeight ? 4 : 1, im = document.createElement('canvas');
+  const k = Math.max(1, Math.round(godH * dpr / godsArt.naturalHeight)), im = document.createElement('canvas');
   im.width = godsArt.naturalWidth * k; im.height = godsArt.naturalHeight * k;
+  const w = im.width / dpr, h = im.height / dpr;
   const b = im.getContext('2d'); b.imageSmoothingEnabled = false; b.drawImage(godsArt, 0, 0, im.width, im.height);
   g.save();
-  g.imageSmoothingEnabled = true;
-  g.imageSmoothingQuality = 'high';
+  g.imageSmoothingEnabled = false;
   // 白金色のグロー（shadowBlur は画面のドット単位）。後ろ：弱く広い光を 2 段
-  const x = snap(Math.max(W * .01, mid - w / 2)), y = snap(base - godH);
-  for (const [color, blur] of [['rgba(255, 222, 140, .25)', .75], ['rgba(255, 238, 190, .18)', .32]]) {
+  const x = snap(Math.max(W * .01, mid - w / 2)), y = snap(base - h);
+  for (const [color, blur] of [['rgba(255, 222, 140, .42)', .75], ['rgba(255, 238, 190, .32)', .32]]) {
     g.shadowColor = color; g.shadowBlur = godH * dpr * blur;
     g.drawImage(im, x, y, w, h);
   }
@@ -2750,7 +2798,7 @@ function drawGods(g, W, mid, base, godH) {
   g.drawImage(im, x, y, w, h);
   // 表：2 人の形の淡い白金色を、少しにじませてスクリーンで重ねる
   b.globalCompositeOperation = 'source-in'; b.fillStyle = '#ffedb8'; b.fillRect(0, 0, im.width, im.height);
-  g.globalCompositeOperation = 'screen'; g.globalAlpha = .04;
+  g.globalCompositeOperation = 'screen'; g.globalAlpha = .06;
   g.shadowColor = '#ffedb8'; g.shadowBlur = godH * dpr * .12;
   g.drawImage(im, x, y, w, h);
   g.restore();
@@ -2768,7 +2816,6 @@ function closeJapan() {
   document.getElementById('japanBtn').focus();
 }
 function japanKey(e) { if (e.key === 'Escape') { e.preventDefault(); closeJapan(); } }
-setDotLabel(document.getElementById('japanBtn'), '日本');
 document.getElementById('japanBtn').onclick = openJapan;
 japanBox.onclick = closeJapan;   // どこをタップしても閉じる（× も同じ）
 addEventListener('resize', () => { if (japanBox.classList.contains('show')) drawJapan(); });
@@ -2795,10 +2842,10 @@ function renderPlayersMe(msg) {
   const box = document.getElementById('playersMe'), me = meGet();
   box.innerHTML = '';
   if (me) {
-    box.textContent = (IS_JA ? `あなたの名前：${me.name}` : `Your name: ${me.name}`) + (msg ? '\n' + msg : '');
+    box.textContent = L(`あなたの名前：${me.name}`, `Your name: ${me.name}`, `내 이름: ${me.name}`) + (msg ? '\n' + msg : '');
     return;
   }
-  box.textContent = (IS_JA ? '名前を登録すると、あなたの画面もほかの人が見られるようになります。' : 'Join to let other players see your screen.') + (msg ? '\n' + msg : '');
+  box.textContent = L('名前を登録すると、あなたの画面もほかの人が見られるようになります。', 'Join to let other players see your screen.', '이름을 등록하면 다른 사람도 내 화면을 볼 수 있습니다.') + (msg ? '\n' + msg : '');
   const b = document.createElement('button'); b.className = 'pix'; b.textContent = 'Join';
   b.onclick = () => askName('');
   box.appendChild(b);
@@ -2808,7 +2855,7 @@ function renderPlayersList(note) {
   list.innerHTML = '';
   if (note || !playersList || !playersList.length) {
     const d = document.createElement('div'); d.className = 'note';
-    d.textContent = note || (IS_JA ? 'まだだれもいません' : 'No players yet');
+    d.textContent = note || L('まだだれもいません', 'No players yet', '아직 아무도 없습니다');
     list.appendChild(d); return;
   }
   const me = meGet(), myKey = me ? nameKey(me.name) : null;
@@ -2836,7 +2883,7 @@ function fetchPlayers() {
 }
 function openPlayers() {
   renderPlayersMe();
-  renderPlayersList(IS_JA ? '読み込み中…' : 'Loading…');
+  renderPlayersList(L('読み込み中…', 'Loading…', '불러오는 중…'));
   playersBox.classList.add('show');
   document.addEventListener('keydown', playersKey);
   document.getElementById('playersClose').focus();
@@ -2869,7 +2916,7 @@ function leaveView() {
 // 名前の登録：入力 →（同じ名前がいれば注意）→ 確認 → 登録して記録を送る
 const nameDlg = document.getElementById('nameDlg'), nameIn = document.getElementById('nameIn');
 function askName(val) {
-  document.getElementById('nameMsg').textContent = IS_JA ? `名前を入れてください\n（どの言語でも${NAME_MAX}文字まで）` : `Enter your name\n(up to ${NAME_MAX} characters, any language)`;
+  document.getElementById('nameMsg').textContent = L(`名前を入れてください\n（どの言語でも${NAME_MAX}文字まで）`, `Enter your name\n(up to ${NAME_MAX} characters, any language)`, `이름을 입력해 주세요\n(모든 언어 ${NAME_MAX}자까지)`);
   document.getElementById('nameErr').textContent = '';
   nameIn.value = val;
   document.getElementById('nameOk').disabled = false;
@@ -2891,22 +2938,43 @@ document.getElementById('nameOk').onclick = async () => {
   let names = [];
   try { names = (await fetchPlayers()).map(p => p.name); } catch (e) { }
   closeName();
-  const confirmName = () => askConfirm(IS_JA ? `「${v}」で登録します。\n（登録した名前は以後変更できません）\nよろしいですか？` : `Join as "${v}"?\n(You cannot change the name later)`,
+  const confirmName = () => askConfirm(L(`「${v}」で登録します。\n（登録した名前は以後変更できません）\nよろしいですか？`, `Join as "${v}"?\n(You cannot change the name later)`, `"${v}"(으)로 등록합니다.\n(등록한 이름은 나중에 바꿀 수 없습니다)\n등록할까요?`),
     () => register(v), { onNo: () => askName(v) });   // No なら名前の入力に戻る
   if (names.some(n => nameKey(n) === nameKey(v)))
-    askConfirm(IS_JA ? `「${v}」さんは既に登録されています。\nご本人でない場合は別の名前をつけてください。\n\nこの名前で登録しますか？` : `"${v}" is already registered.\nIf that is not you, please choose another name.\n\nUse this name?`,
+    askConfirm(L(`「${v}」さんは既に登録されています。\nご本人でない場合は別の名前をつけてください。\n\nこの名前で登録しますか？`, `"${v}" is already registered.\nIf that is not you, please choose another name.\n\nUse this name?`, `"${v}"은(는) 이미 등록되어 있습니다.\n본인이 아니라면 다른 이름을 사용해 주세요.\n\n이 이름으로 등록할까요?`),
       confirmName, { onNo: () => askName(v) });
   else confirmName();
 };
 async function register(v) {
   meSet({ name: v });
-  renderPlayersMe(IS_JA ? '送っています…' : 'Sending…');
+  renderPlayersMe(L('送っています…', 'Sending…', '보내는 중…'));
   const r = await sendMoves(true);
-  renderPlayersMe(r && r.ok ? (IS_JA ? '登録しました' : 'Joined') : netErr(r && r.error));
+  renderPlayersMe(r && r.ok ? L('登録しました', 'Joined', '등록했습니다') : netErr(r && r.error));
   if (!(r && r.ok)) netDirty(true);   // 送れなかったら、あとでまた送る
   try { await fetchPlayers(); renderPlayersList(); } catch (e) { }
 }
 
+// 言語を画面に反映する。文は、HTML の data-en・data-ko（日本語は元の文）と L() から
+function applyLang() {
+  document.documentElement.lang = LANG;
+  document.title = L('イザナギイザナミ', 'Izanagi Izanami', '이자나기 이자나미');
+  document.querySelectorAll('[data-en]').forEach(el => {
+    if (el.dataset.ja === undefined) el.dataset.ja = el.textContent;
+    el.textContent = el.dataset[LANG];
+  });
+  setLabel(document.getElementById('japanBtn'), '日本', 'Japan', '일본');
+  setLabel(playersBtn, 'フレンズ', 'Friends', '친구');
+  setLabel(document.getElementById('playersTitle'), 'フレンズ', 'Friends', '친구');
+  document.getElementById('langSel').value = LANG;
+  if (document.getElementById('select').classList.contains('show')) showSelect();
+}
+document.getElementById('langSel').onchange = e => {
+  LANG = e.target.value;
+  try { localStorage.setItem(LANG_KEY, LANG); } catch (err) { }
+  applyLang();
+};
+
+applyLang();
 showSelect();
 </script>
 </body>
