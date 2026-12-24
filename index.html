@@ -104,7 +104,7 @@
   /* 背景の青海波（グレー）。日本地図の波（drawSeaWaves）と同じ形で、1 枚の絵を繰り返して敷く（2026-12-23 ユーザー指定） */
   #select { background-image: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' width='200' height='82' viewBox='0 0 2 .82'><defs><g id='w'><path d='M-1 0A1 1 0 0 1 1 0Z' fill='%23f8f8f8'/><path d='M-1 0A1 1 0 0 1 1 0M-0.78 0A0.78 0.78 0 0 1 0.78 0M-0.56 0A0.56 0.56 0 0 1 0.56 0M-0.34 0A0.34 0.34 0 0 1 0.34 0' fill='none' stroke='%23e2e2e2' stroke-width='.065'/></g></defs><g transform='scale(1 .82)'><use href='%23w' x='0' y='0'/><use href='%23w' x='2' y='0'/><use href='%23w' x='-1' y='0.5'/><use href='%23w' x='1' y='0.5'/><use href='%23w' x='3' y='0.5'/><use href='%23w' x='0' y='1'/><use href='%23w' x='2' y='1'/><use href='%23w' x='-1' y='1.5'/><use href='%23w' x='1' y='1.5'/><use href='%23w' x='3' y='1.5'/><use href='%23w' x='0' y='2'/><use href='%23w' x='2' y='2'/></g></svg>"); background-size: clamp(108px, 26.4vw, 270px) auto; background-position: 50% 0; }
   #select h1 { font-size: 48px; margin: 6px 0 3px; color: #303030; }   /* 上下のすき間を2割詰めた（上 32→26、下 24→19） */
-  /* 46 字を五十音表の形に並べる（列の数は JS で縦画面 5・横画面 10）。盤と同じ色の角丸で囲む */
+  /* 県を並べる表（列の数は JS の selShape で決める）。盤と同じ色の角丸で囲む */
   #rowGrid { flex: none; display: grid; gap: 2px; padding: 6px; justify-content: center;
     background: #c0c0c0; border-radius: 8px; }   /* 字の裏は盤・GOAL と同じグレー（フレンズの画面だけ薄い青） */
   .pick { flex: none; display: flex; align-items: center; justify-content: center; padding: 1px; background: transparent; }
@@ -140,9 +140,9 @@
   #appsBtn:hover { filter: brightness(.85); }
   /* 幅の狭い画面（スマホ）では、右上のボタンをタイトルの右に並べる（placeApps）。表を少しでも大きくするため。
      それでも入らないほど狭いときだけ、タイトルを下げる（appsDown） */
-  /* スマホ縦：タイトルの上の空白をほぼなくす（2026-12-10 ユーザー指定。前は 20px＋タイトルの上 6px） */
+  /* スマホ縦：タイトルの上を少しあける（2026-12-24 ユーザー指定。前は 6px でほぼなし） */
   @media (orientation: portrait) and (max-width: 600px) {
-    #select { padding-top: max(6px, env(safe-area-inset-top)); }
+    #select { padding-top: calc(env(safe-area-inset-top, 0px) + 22px); }
     #select h1 { margin-top: 0; }
   }
   #select.appsDown { padding-top: calc(max(10px, env(safe-area-inset-top)) + 40px); }
@@ -1985,17 +1985,25 @@ function scoresKey(e) { if (e.key === 'Escape') { e.preventDefault(); closeScore
 document.getElementById('score').onclick = openScores;
 document.getElementById('scoresClose').onclick = closeScores;
 scoresBox.onclick = e => { if (e.target === scoresBox) closeScores(); };
-let selPortrait = null;
-// 県選択の表：地方で分けず、県番号の順に 縦 7 マスずつ上から下へ詰め、列は左から右へ（縦画面も横画面も同じ）
+// 県選択の表：地方で分けず、県番号の順に上から下へ詰め、列は左から右へ
+// ふだんは縦 7 マス。スマホは、縦画面なら横 5 列（縦 10 マス）、横画面なら縦 5 マス（横 10 列）（2026-12-24 ユーザー指定）
+// SEL_ROWS・SEL_COLS は一覧の小さな表（miniMap）用で、いつも 7×7
 const SEL_ROWS = 7, SEL_COLS = Math.ceil(LEVELS.length / SEL_ROWS);
-const selCell = (r, c) => (LEVELS[c * SEL_ROWS + r] || {}).name;
+const selCell = (r, c, rows = SEL_ROWS) => (LEVELS[c * rows + r] || {}).name;
+const SEL_PHONE = 5;
+let selRows = SEL_ROWS, selCols = SEL_COLS;   // 今の画面での並び
+function selShape() {
+  if (innerHeight > innerWidth && innerWidth <= 600) return Math.ceil(LEVELS.length / SEL_PHONE);   // スマホ縦（幅はスマホ縦の CSS と同じ）
+  if (innerWidth >= innerHeight && innerHeight <= 500) return SEL_PHONE;                            // スマホ横（高さは横向きの低い画面の CSS と同じ）
+  return SEL_ROWS;
+}
 function showSelect() {
   const grid = document.getElementById('rowGrid');
   grid.innerHTML = '';
-  selPortrait = isPortrait();
+  selRows = selShape(); selCols = Math.ceil(LEVELS.length / selRows);
   const cells = [];
-  for (let r = 0; r < SEL_ROWS; r++) for (let c = 0; c < SEL_COLS; c++) cells.push(selCell(r, c) || ' ');
-  grid.style.gridTemplateColumns = `repeat(${SEL_COLS}, auto)`;
+  for (let r = 0; r < selRows; r++) for (let c = 0; c < selCols; c++) cells.push(selCell(r, c, selRows) || ' ');
+  grid.style.gridTemplateColumns = `repeat(${selCols}, auto)`;
   for (const ch of cells) {
     if (ch === ' ') { grid.appendChild(document.createElement('div')); continue; }
     const i = LEVELS.findIndex(lv => lv.name === ch);
@@ -2018,7 +2026,7 @@ function showSelect() {
 function sizeSelect() {
   const sel = document.getElementById('select'), grid = document.getElementById('rowGrid');
   const copy = document.getElementById('copyright'), man = document.getElementById('selFoot');
-  const cols = SEL_COLS, rows = SEL_ROWS;
+  const cols = selCols, rows = selRows;
   // 表のすぐ下に Manual、そのすぐ下に著作権（間は広げない）。残りの高さと幅は、できるだけ表を大きくするのに使う
   const gs = getComputedStyle(grid), padG = parseFloat(gs.paddingLeft) || 0, gapG = parseFloat(gs.columnGap) || 0;
   const pick = grid.querySelector(".pick"), padP = pick ? 2 * (parseFloat(getComputedStyle(pick).paddingLeft) || 0) : 0;
@@ -2035,17 +2043,20 @@ function sizeSelect() {
   grid.style.setProperty('--glyph', px + 'px');
   fitPickNames(grid);
 }
-// 県名（カタカナ）は 24px（1 ドット 3px）。マスに入らない長い名前（ホッカイドウ など）だけ 16px のまま（2026-12-21 ユーザー指定）
+// 県名（カタカナ）は 24px（1 ドット 3px）。マスに入らない長い名前（ホッカイドウ など）だけ 16px のまま（2026-12-21 ユーザー指定）。マスの小さいスマホ横では 8px も使う
 function fitPickNames(grid) {
   grid.querySelectorAll('.pick .dbgName').forEach(t => {
-    t.style.fontSize = '24px';
-    const r = document.createRange(); r.selectNodeContents(t);   // 字そのものの幅（span はマスいっぱいの幅なので測れない）
-    if (r.getBoundingClientRect().width > t.parentElement.getBoundingClientRect().width - 6) t.style.fontSize = '16px';
+    const r = document.createRange(), max = t.parentElement.getBoundingClientRect().width;
+    for (const [px, room] of [[24, 6], [16, 0], [8, 0]]) {   // 8px はスマホ横などマスの小さい画面だけ
+      t.style.fontSize = px + 'px';
+      r.selectNodeContents(t);   // 字そのものの幅（span はマスいっぱいの幅なので測れない）
+      if (r.getBoundingClientRect().width <= max - room || (px === 16 && max >= 40)) break;   // 40px 以上のマスでは、はみ出しても 16px のまま
+    }
   });
 }
 window.addEventListener('resize', () => {
   if (!document.getElementById('select').classList.contains('show')) return;
-  if (isPortrait() !== selPortrait) showSelect(); else fitSelect();   // 縦横が変わったら並べ直す
+  if (selShape() !== selRows) showSelect(); else fitSelect();   // 並びが変わる大きさになったら並べ直す
 });
 function startStage(i) {
   level = i;
@@ -2564,7 +2575,7 @@ function drawSeaWaves(g, W, H) {
   tile.width = g.canvas.width;
   tile.height = g.canvas.height;
   const waves = tile.getContext('2d');
-  const r = Math.max(W, H) * 3 / 20, height = r * .82;
+  const r = Math.max(W, H) * 3 * .7 / 20, height = r * .82;
   waves.scale(tile.width * r / W, tile.height * height / H);
   waves.strokeStyle = '#102d59';
   waves.lineWidth = .065;
