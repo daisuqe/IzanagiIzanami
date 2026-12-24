@@ -178,7 +178,8 @@
   .scoreRow .ch { flex: none; font-size: 18px; width: 3em; white-space: nowrap; }   /* 県名は横書き。「都・府・県」は付けない（2026-12-24 ユーザー指定） */
   html[lang="en"] #scoresList { columns: 155px; }
   html[lang="en"] .scoreRow .ch { font-size: 13px; width: 67px; }
-  html[lang="ko"] .scoreRow .ch { font-size: 14px; width: 57px; }
+  html[lang="ko"] .scoreRow { gap: 6px; }
+  html[lang="ko"] .scoreRow .ch { font-size: 14px; width: 56px; }
   .scoreRow .mv { flex: 1; white-space: nowrap; opacity: .6; }
   .scoreRow .mv.best { opacity: 1; color: #46a81a; }   /* 目標の手数以下で解いた字の手数は緑 */
   .scoreRow .pt { min-width: 1.4em; text-align: right; }
@@ -1768,8 +1769,15 @@ function layoutFoot() {
     const ns = bs.map(need);
     if (ns.reduce((a, v) => a + v, 0) + gap > avail) return false;
     // 字が入らないボタンは字の幅に。残りのボタンは、残った幅を同じに分ける（ふだんの幅まで）
-    const wide = ns.map(v => v > base), wideW = ns.reduce((a, v, i) => a + (wide[i] ? v : 0), 0), nRest = wide.filter(w => !w).length;
-    const rest = nRest ? Math.min(base, (avail - gap - wideW) / nRest) : 0;
+    // 残りを同じに分けた幅より字の幅が広いボタンがあれば、それも字の幅にして分け直す（画面からはみ出さないように）
+    const wide = ns.map(v => v > base);
+    let rest = 0;
+    for (let again = true; again;) {
+      const wideW = ns.reduce((a, v, i) => a + (wide[i] ? v : 0), 0), nRest = wide.filter(w => !w).length;
+      rest = nRest ? Math.min(base, (avail - gap - wideW) / nRest) : 0;
+      again = false;
+      ns.forEach((v, i) => { if (!wide[i] && v > rest) wide[i] = again = true; });
+    }
     const ws = ns.map((v, i) => wide[i] ? v : Math.max(v, rest));
     bs.forEach((b, i) => b.style.width = ws[i] + 'px');
     return true;
@@ -1873,7 +1881,9 @@ function fitClear() {
   const card = document.getElementById('clearCard');
   card.style.zoom = 1;
   const fit = Math.min(innerWidth * .9 / card.offsetWidth, innerHeight * .8 / card.offsetHeight);
-  card.style.zoom = Math.max(1, Math.min(3, Math.floor(fit * 3 + 1e-6) / 3));
+  // 1 倍でも入らない低い画面（スマホ横）だけ、入る大きさまで縮める
+  const full = Math.min(innerWidth * .96 / card.offsetWidth, innerHeight * .92 / card.offsetHeight);
+  card.style.zoom = full < 1 ? full : Math.max(1, Math.min(3, Math.floor(fit * 3 + 1e-6) / 3));
 }
 window.addEventListener('resize', () => { if (document.getElementById('clear').classList.contains('show')) fitClear(); });
 // 紙吹雪：はじめに真ん中からはじけ、そのあと上から降り続ける（画面を閉じるまで）
@@ -2391,7 +2401,7 @@ window.addEventListener('resize', rabbitReserve);
 // ---- オンライン：ほかの人のトップ画面を見る（Cloudflare Workers + D1、server/） ----
 // 名前を登録した人は、字ごとのいちばん少ない手数をサーバーに送る。左上のボタンで一覧を開き、選んだ人のトップ画面（五十音の表）を見る。
 // サーバーは最大100人。点数の順（同じ点なら先に届いた人が上）。名前は5文字まで、あとから変えられない。持ち主は確かめない
-const PLAYERS_API = '';   // 空ならオンラインの機能は出さない
+const PLAYERS_API = 'https://izanagi-izanami-players.haradadaisuke.workers.dev';   // 空ならオンラインの機能は出さない
 const ME_KEY = 'izanagi.me', DIRTY_KEY = 'izanagi.netDirty', NAME_MAX = 5;
 function meGet() { try { const v = JSON.parse(localStorage.getItem(ME_KEY)); return v && v.name ? v : null; } catch (e) { return null; } }
 function meSet(v) { try { localStorage.setItem(ME_KEY, JSON.stringify(v)); } catch (e) { } }
