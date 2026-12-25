@@ -52,9 +52,10 @@
   /* 上の段：左にタイトル・行・GOAL、右上に Menu・手数・Undo を縦に並べる */
   #headRow { display: flex; gap: 10px; align-items: flex-start; }
   #headMain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
-  /* 縦の並べ方だけ：GOAL と Menu の間に、県名を縦書きで大きく（2026-12-26 ユーザー指定。字の大きさは fitPrefName） */
-  #prefName { display: none; }
-  #app:not(.wide) #prefName { display: block; position: relative; flex: none; width: 76px; align-self: stretch; }
+  /* 縦の並べ方：GOAL と Menu の間に、県名を縦書きで大きく（2026-12-26 ユーザー指定。字の大きさは fitPrefName） */
+  #prefName { position: relative; flex: none; }
+  #app:not(.wide) #prefName { width: 76px; align-self: stretch; }
+  /* 横の並べ方では GOAL の下（layout が #top の中へ移し、幅と高さも決める） */
   #app:not(.wide) #side { width: 104px; }   /* 県名の分、右の列を細く */
   #app.noHelp:not(.wide) #headMain { flex: none; }
   #app.noHelp:not(.wide) #prefName { flex: 1; min-width: 0; }
@@ -897,6 +898,8 @@ function layout() {
   const side = document.getElementById('side'), main = document.getElementById('headMain');
   app.style.setProperty('--board', '0px');   // 盤がはみ出して画面の幅が広がったままはからないよう、いったん小さく
   const W = innerWidth - 20, H = innerHeight - 20 - rabbitReserve();   // 下はウサギの分あける
+  const name = document.getElementById('prefName'), help = document.getElementById('help'), box = document.getElementById('goalBox');
+  head.insertBefore(name, side); name.style.width = name.style.height = '';   // 縦の並べ方の場所に戻してからはかる
   const setGoal = g => { gcv.style.width = gcv.style.height = g + 'px'; };
   // 縦：GOAL は右の Menu の列を除いた幅に収める。盤の幅が決まると見出しの幅も変わるので 2 回はかる
   app.classList.remove('wide');
@@ -920,20 +923,28 @@ function layout() {
   app.classList.toggle('wide', useWide);
   if (useWide) app.classList.remove('noHelp');
   app.style.maxWidth = useWide ? 'none' : tallWidth(tall);
-  if (useWide) setGoal(GOAL_MAX);
+  if (useWide) {
+    // GOAL の下に県名。背の低い画面では、県名に NAME_H とれるよう GOAL を小さくする。説明は、その下に入るときだけ
+    box.after(name);
+    setGoal(Math.max(GOAL_MIN, Math.min(GOAL_MAX, H - (box.offsetHeight - gcv.offsetHeight) - 10 - NAME_H)));
+    const rest = H - box.offsetHeight - 10, helpH = help.offsetHeight ? help.offsetHeight + 10 : 0;
+    if (rest - helpH < NAME_H) app.classList.add('noHelp');
+    name.style.width = box.offsetWidth + 'px'; name.style.height = (help.offsetHeight ? rest - helpH : rest) + 'px';
+  }
   else setGoal(Math.max(GOAL_MIN, Math.min(GOAL_MAX, Math.max(tall, headMin()) - sideW() - 12)));
   app.style.setProperty('--board', Math.floor(useWide ? wide : tall) + 'px');
-  if (!useWide) fitPrefName();
+  fitPrefName();
 }
-// 県名（縦書き、グレー）：GOAL の枠の高さと、GOAL・Menu の間の幅に収まるいちばん大きい字（2026-12-26 ユーザー指定）
+// 県名（縦書き、グレー）：縦の並べ方では GOAL と Menu の間、横では GOAL の下の、あいた所に収まるいちばん大きい字（2026-12-26 ユーザー指定）
 // 日本語は美咲ゴシック（7×7 ドット。https://littlelimit.net/misaki.htm  Copyright(C) 2002-2021 Num Kadoma、自由に利用・再配布できる）を、
 // 県名の字だけドットの表にして描く（1 字 = 上から 7 行、1 行 7 ビットの 16 進）。英語は Yodaka を横に寝かせ、韓国語は OS の字
 const MISAKI = {'北': '14147516345517', '海': '501f4e3f5a5f46', '道': '4a1f046a2e2a5f', '青': '083e087f223e22', '森': '083e1c2a7f365b', '岩': '2a3e007f205e1e', '手': '06387f087f0818', '宮': '087f551c083e3e', '城': '223f723e377a15', '秋': '64247536646a31', '田': '7f49497f49497f', '山': '0808494949497f', '形': '7d2a297e28294a', '福': '2f7616207f2b2f', '島': '083e3e203f557d', '茨': '147f084f15045b', '栃': '2f682f6a6b3525', '木': '087f081c2a4908', '群': '7d2f7a2f327f3a', '馬': '3f283e283f0155', '埼': '243f642a3f620a', '玉': '7f08083e080a7f', '千': '0638087f080808', '葉': '147f2e207f1c6b', '東': '087f2a3e2a1c6b', '京': '087f223e082a59', '神': '247f153f753f24', '奈': '087f14633e2a59', '川': '21292929292141', '新': '117e2c177d3955', '潟': '4a125e085f6155', '富': '087f551c3e2a3e', '石': '7f10103e52121e', '井': '127f12127f1222', '梨': '357d35597f1c6b', '長': '1e101c107f143b', '野': '7f597a5f7b127e', '岐': '222f227775720d', '阜': '083c243e227f08', '静': '133d127f2b3f2a', '岡': '7f557f496b7f41', '愛': '7f2a7f55320c73', '知': '203f553d152d47', '三': '003e001c00007f', '重': '1c7f2a3e2a1c7f', '滋': '4a1f491249525b', '賀': '207f2d5f121e63', '都': '173d167d255e1c', '大': '08087f08081463', '阪': '6f684f6d6d524d', '兵': '06383e247f0063', '庫': '043f243f2e3f44', '良': '083e223e2a2473', '和': '38177d153d5517', '歌': '74175b7212523d', '鳥': '083e3e203f0155', '取': '782f393d2a7d08', '根': '2f792f796f2a2d', '広': '043f2024242a5d', '口': '003f2121213f21', '徳': '245f2e6e203937', '香': '06387f1c6b3e3e', '媛': '232c755f652a55', '高': '087f141c7f555d', '佐': '142f64272a222f', '崎': '243f246a7f620a', '熊': '2a7b283a2b0055', '本': '087f081c2a5d08', '分': '1414225f0a1266', '鹿': '043f2a3e3b325b', '児': '2e2a2e2a2e1567', '沖': '441f55155f4444', '縄': '2e4a2f5d2b6e23'};
-const NAME_MIN = 70, NAME_INK = '#8a8a8a';   // GOAL の右に県名のためにあける幅と、字の色（県選択の県名と同じグレー）
+const NAME_MIN = 70, NAME_H = 140, NAME_INK = '#8a8a8a';   // GOAL の右に県名のためにあける幅、GOAL の下のときの高さ、字の色
 function fitPrefName() {
   const box = document.getElementById('prefName'), t = box.firstElementChild, ch = LEVELS[level].name;
-  const h = document.getElementById('goalBox').offsetHeight, w = box.clientWidth, dpr = window.devicePixelRatio || 1;
-  t.style.height = h + 'px'; t.style.color = NAME_INK;
+  const wide = document.getElementById('app').classList.contains('wide'), w = box.clientWidth, dpr = window.devicePixelRatio || 1;
+  const h = wide ? Math.min(box.clientHeight, 280) : document.getElementById('goalBox').offsetHeight;   // 横のときは GOAL のすぐ下から
+  t.style.height = wide ? '' : h + 'px'; t.style.color = NAME_INK;
   if (LANG === 'ja') {
     const n = ch.length, dot = Math.max(1, Math.floor(Math.min(w / 7, h / (8 * n - 1), 12) * dpr));   // 1 ドットは画面の点の整数倍。字の間は 1 ドット
     const c = document.createElement('canvas'), g = c.getContext('2d');
