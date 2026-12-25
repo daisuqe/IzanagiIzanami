@@ -52,6 +52,14 @@
   /* 上の段：左にタイトル・行・GOAL、右上に Menu・手数・Undo を縦に並べる */
   #headRow { display: flex; gap: 10px; align-items: flex-start; }
   #headMain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  /* 縦の並べ方だけ：GOAL と Menu の間に、県名を縦書きで大きく（2026-12-26 ユーザー指定。字の大きさは fitPrefName） */
+  #prefName { display: none; }
+  #app:not(.wide) #prefName { display: block; position: relative; flex: none; width: 76px; align-self: stretch; }
+  #app:not(.wide) #side { width: 104px; }   /* 県名の分、右の列を細く */
+  #app.noHelp:not(.wide) #headMain { flex: none; }
+  #app.noHelp:not(.wide) #prefName { flex: 1; min-width: 0; }
+  #prefName canvas { flex: none; display: block; image-rendering: pixelated; }
+  #prefName span { position: absolute; left: 50%; top: 0; transform: translateX(-50%); writing-mode: vertical-rl; display: flex; align-items: center; justify-content: center; line-height: 1; font-weight: bold; white-space: nowrap; }
   /* 右上の4行は 1.5 倍の大きさで、間も広く */
   #side { flex: none; width: 144px; display: flex; flex-direction: column; gap: 14px; align-items: stretch; }
   #side button { flex: none; padding: 12px 0; font-size: 24px; }
@@ -290,6 +298,7 @@
         <div id="help" data-en="Drag a block the way you want to turn it.&#10;It turns 90° around a corner (keep going for 180°)." data-ko="블록을 돌리고 싶은 쪽으로 드래그하면&#10;모서리를 중심으로 90도(계속하면 180도) 회전합니다.">ブロックを回したい方へドラッグすると、&#10;角を中心に90度（続けて180度）回ります。</div>
       </div>
     </div>
+    <div id="prefName"><span></span></div>
     <!-- 右上：Menu・行と何字目・手数・Undo を縦に並べる -->
     <div id="side">
       <button id="menu" class="pix">Menu</button>
@@ -892,15 +901,16 @@ function layout() {
   // 縦：GOAL は右の Menu の列を除いた幅に収める。盤の幅が決まると見出しの幅も変わるので 2 回はかる
   app.classList.remove('wide');
   // 見出しの段（GOAL＋右の列）がつぶれないよう、画面の幅は盤より狭くしない。背の低い画面で盤が小さくても、見出しは最小の大きさを保つ
-  const headMin = () => Math.min(W, side.offsetWidth + 10 + GOAL_MIN + 12);
+  const sideW = () => side.offsetWidth + 10 + NAME_MIN + 10;   // GOAL の右に要る幅（県名と Menu の列）
+  const headMin = () => Math.min(W, sideW() + GOAL_MIN + 12);
   const tallWidth = t => (Math.max(t, headMin()) + 20) + 'px';
   let tall = W;
   for (let i = 0; i < 2; i++) {
     app.style.maxWidth = tallWidth(tall);
     // GOAL の横に説明が 1 行 180px 以上で入らなければ出さない（細い列で折り返して見出しが縦に長くなるのを防ぐ）
-    const x = Math.max(tall, headMin()), gs = Math.max(GOAL_MIN, Math.min(GOAL_MAX, x - side.offsetWidth - 10 - 12));
-    app.classList.toggle('noHelp', x - side.offsetWidth - 10 - (gs + 12) - 10 < 180);
-    setGoal(Math.max(GOAL_MIN, Math.min(GOAL_MAX, Math.max(tall, headMin()) - side.offsetWidth - 10 - 12)));
+    const x = Math.max(tall, headMin()), gs = Math.max(GOAL_MIN, Math.min(GOAL_MAX, x - sideW() - 12));
+    app.classList.toggle('noHelp', x - sideW() - (gs + 12) - 10 < 186);
+    setGoal(Math.max(GOAL_MIN, Math.min(GOAL_MAX, Math.max(tall, headMin()) - sideW() - 12)));
     tall = Math.max(100, Math.min(W, H - head.offsetHeight - 8));
   }
   // 横：盤の高さは画面いっぱい
@@ -911,8 +921,37 @@ function layout() {
   if (useWide) app.classList.remove('noHelp');
   app.style.maxWidth = useWide ? 'none' : tallWidth(tall);
   if (useWide) setGoal(GOAL_MAX);
-  else setGoal(Math.max(GOAL_MIN, Math.min(GOAL_MAX, Math.max(tall, headMin()) - side.offsetWidth - 10 - 12)));
+  else setGoal(Math.max(GOAL_MIN, Math.min(GOAL_MAX, Math.max(tall, headMin()) - sideW() - 12)));
   app.style.setProperty('--board', Math.floor(useWide ? wide : tall) + 'px');
+  if (!useWide) fitPrefName();
+}
+// 県名（縦書き、グレー）：GOAL の枠の高さと、GOAL・Menu の間の幅に収まるいちばん大きい字（2026-12-26 ユーザー指定）
+// 日本語は美咲ゴシック（7×7 ドット。https://littlelimit.net/misaki.htm  Copyright(C) 2002-2021 Num Kadoma、自由に利用・再配布できる）を、
+// 県名の字だけドットの表にして描く（1 字 = 上から 7 行、1 行 7 ビットの 16 進）。英語は Yodaka を横に寝かせ、韓国語は OS の字
+const MISAKI = {'北': '14147516345517', '海': '501f4e3f5a5f46', '道': '4a1f046a2e2a5f', '青': '083e087f223e22', '森': '083e1c2a7f365b', '岩': '2a3e007f205e1e', '手': '06387f087f0818', '宮': '087f551c083e3e', '城': '223f723e377a15', '秋': '64247536646a31', '田': '7f49497f49497f', '山': '0808494949497f', '形': '7d2a297e28294a', '福': '2f7616207f2b2f', '島': '083e3e203f557d', '茨': '147f084f15045b', '栃': '2f682f6a6b3525', '木': '087f081c2a4908', '群': '7d2f7a2f327f3a', '馬': '3f283e283f0155', '埼': '243f642a3f620a', '玉': '7f08083e080a7f', '千': '0638087f080808', '葉': '147f2e207f1c6b', '東': '087f2a3e2a1c6b', '京': '087f223e082a59', '神': '247f153f753f24', '奈': '087f14633e2a59', '川': '21292929292141', '新': '117e2c177d3955', '潟': '4a125e085f6155', '富': '087f551c3e2a3e', '石': '7f10103e52121e', '井': '127f12127f1222', '梨': '357d35597f1c6b', '長': '1e101c107f143b', '野': '7f597a5f7b127e', '岐': '222f227775720d', '阜': '083c243e227f08', '静': '133d127f2b3f2a', '岡': '7f557f496b7f41', '愛': '7f2a7f55320c73', '知': '203f553d152d47', '三': '003e001c00007f', '重': '1c7f2a3e2a1c7f', '滋': '4a1f491249525b', '賀': '207f2d5f121e63', '都': '173d167d255e1c', '大': '08087f08081463', '阪': '6f684f6d6d524d', '兵': '06383e247f0063', '庫': '043f243f2e3f44', '良': '083e223e2a2473', '和': '38177d153d5517', '歌': '74175b7212523d', '鳥': '083e3e203f0155', '取': '782f393d2a7d08', '根': '2f792f796f2a2d', '広': '043f2024242a5d', '口': '003f2121213f21', '徳': '245f2e6e203937', '香': '06387f1c6b3e3e', '媛': '232c755f652a55', '高': '087f141c7f555d', '佐': '142f64272a222f', '崎': '243f246a7f620a', '熊': '2a7b283a2b0055', '本': '087f081c2a5d08', '分': '1414225f0a1266', '鹿': '043f2a3e3b325b', '児': '2e2a2e2a2e1567', '沖': '441f55155f4444', '縄': '2e4a2f5d2b6e23'};
+const NAME_MIN = 70, NAME_INK = '#8a8a8a';   // GOAL の右に県名のためにあける幅と、字の色（県選択の県名と同じグレー）
+function fitPrefName() {
+  const box = document.getElementById('prefName'), t = box.firstElementChild, ch = LEVELS[level].name;
+  const h = document.getElementById('goalBox').offsetHeight, w = box.clientWidth, dpr = window.devicePixelRatio || 1;
+  t.style.height = h + 'px'; t.style.color = NAME_INK;
+  if (LANG === 'ja') {
+    const n = ch.length, dot = Math.max(1, Math.floor(Math.min(w / 7, h / (8 * n - 1), 12) * dpr));   // 1 ドットは画面の点の整数倍。字の間は 1 ドット
+    const c = document.createElement('canvas'), g = c.getContext('2d');
+    c.width = 7 * dot; c.height = (8 * n - 1) * dot; c.style.width = c.width / dpr + 'px'; c.style.height = c.height / dpr + 'px';
+    c.setAttribute('role', 'img'); c.setAttribute('aria-label', ch);
+    g.fillStyle = NAME_INK;
+    [...ch].forEach((k, i) => { for (let y = 0; y < 7; y++) { const row = parseInt(MISAKI[k].substr(y * 2, 2), 16); for (let x = 0; x < 7; x++) if (row >> (6 - x) & 1) g.fillRect(x * dot, (i * 8 + y) * dot, dot, dot); } });
+    t.className = ''; t.replaceChildren(c);
+    return;
+  }
+  t.textContent = prefShort(ch); t.className = LANG === 'en' ? 'pix' : ''; t.style.fontWeight = LANG === 'en' ? 'normal' : '';
+  let px = Math.min(72, w);
+  t.style.fontSize = px + 'px';
+  const r = document.createRange(); r.selectNodeContents(t);
+  const len = r.getBoundingClientRect().height;
+  if (len > h) px = px * h / len;
+  if (LANG === 'en') px = Math.max(8, Math.floor(px / 8) * 8);   // Yodaka は 8px 刻みでドットがそろう
+  t.style.fontSize = Math.floor(px) + 'px';
 }
 function resize() {
   layout();
@@ -2977,6 +3016,7 @@ function applyLang() {
   setLabel(document.getElementById('playersTitle'), 'フレンズ', 'Friends', '친구');
   document.getElementById('langSel').value = LANG;
   if (document.getElementById('select').classList.contains('show')) showSelect();
+  else if (target) resize();   // ゲーム中に言語を変えたら、県名も変える
 }
 document.getElementById('langSel').onchange = e => {
   LANG = e.target.value;
